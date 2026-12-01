@@ -27,18 +27,19 @@ export default async function ActivityPage() {
             here as a changed price. Open a run to replay it with the same sliders.
           </p>
         </div>
-        <SceneSlot
-          n={3}
+        <SceneSlot n={3}
           alt="An open field notebook of pressed leaves on a potting bench, each leaf annotated with a block number and a gold ruled line"
           width={640}
           height={480}
-          className="hidden rounded-lg border border-border md:block"
+          className="hidden rounded-md border border-border md:block"
         />
       </header>
 
       <SavedRuns />
 
-      <h2 className="text-3xl">Seeded runs</h2>
+      <h2 id="seeded-heading" className="text-3xl">
+        Seeded runs
+      </h2>
       {entries.length === 0 ? (
         <EmptyState
           title="No seeded runs"
@@ -86,6 +87,13 @@ export default async function ActivityPage() {
           ))}
         </ol>
       )}
+
+      <SceneSlot n={6}
+        alt="The glasshouse door at dusk, half open onto the warm light, with a brass balance resting level on the step"
+        width={1200}
+        height={360}
+        className="ponderis-rise rounded-md border border-border"
+      />
     </div>
   );
 }

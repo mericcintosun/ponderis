@@ -137,7 +137,17 @@ h2 {
   animation-delay: 280ms;
 }
 
+/* The rail's section anchors glide to their section; only when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .ponderis-rise,
   .ponderis-rise-group > * {
     animation: none;

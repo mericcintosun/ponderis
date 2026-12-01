@@ -27,6 +27,7 @@ import {
 } from "@/lib/yuma";
 import type { SweepRow, WorkerReply, WorkerRequest } from "@/lib/yuma.worker";
 import { PriceGauge } from "@/components/price-gauge";
+import { SceneSlot } from "@/components/scene-slot";
 import { cn } from "@/lib/utils";
 
 /** How long the workbench waits for the static recorded snapshot file. */
@@ -641,7 +642,7 @@ export function CollusionWorkbench({
           </CardContent>
         </Card>
 
-        <Card aria-live="polite">
+        <Card aria-live="polite" className="ponderis-rise">
           <CardHeader>
             <span className="text-xs uppercase tracking-[0.18em] text-gold">Collusion price</span>
             {engine.failed ? (
@@ -748,6 +749,13 @@ export function CollusionWorkbench({
         </Card>
       </div>
 
+      <SceneSlot n={4}
+        alt="A long glasshouse bench at dusk where two rows of seedlings, gold and coral, grow to matching heights under one thin gold rule"
+        width={1280}
+        height={420}
+        className="rounded-md border border-border"
+      />
+
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
           <div>
@@ -764,7 +772,7 @@ export function CollusionWorkbench({
           </div>
         </CardHeader>
         <CardContent>
-          <div className="mb-2 flex gap-4 text-xs text-muted-foreground">
+          <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-md bg-gold" />chain</span>
             <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-md bg-primary" />engine</span>
           </div>
