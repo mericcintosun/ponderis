@@ -107,9 +107,9 @@ function failureText(code: ErrorCode): string {
     case "not_found":
       return `${HINTS.not_found} Check the netuid on taostats.io/subnets.`;
     case "upstream_timeout":
-      return "The public finney RPC did not answer in time, from the server or from your browser.";
+      return "The public finney RPC did not answer in time.";
     case "upstream_error":
-      return "The public finney RPC refused the connection or the read, from the server and from your browser.";
+      return "The public finney RPC refused the connection or the read.";
     case "parse_failure":
       return HINTS.parse_failure;
     case "not_configured":
@@ -346,16 +346,21 @@ export function CollusionWorkbench({
     });
 
     // 1. The Ponderis server reads finney (ADAPTER_MODE=real), within SERVER_READ_BUDGET_MS.
-    setStatus({ kind: "loading", step: "Asking the Ponderis server to read finney", n: 0 });
-    const server = await readViaServer(netuid);
-    if (!current()) return;
-    if (server.ok) {
-      applyLive(server.snapshot, "server");
-      return;
+    //    With ADAPTER_MODE=fake the route can only answer not_configured (503), so the
+    //    workbench does not ask it and goes straight to the browser read.
+    let code: ErrorCode = "not_configured";
+    if (mode === "real") {
+      setStatus({ kind: "loading", step: "Asking the Ponderis server to read finney", n: 0 });
+      const server = await readViaServer(netuid);
+      if (!current()) return;
+      if (server.ok) {
+        applyLive(server.snapshot, "server");
+        return;
+      }
+      code = server.error;
     }
 
     // 2. Your browser reads finney over the same public RPC.
-    let code: ErrorCode = server.error;
     if (browserCanHelp(code)) {
       setStatus({ kind: "loading", step: "Reading finney from your browser", n: ++steps });
       try {
@@ -366,6 +371,7 @@ export function CollusionWorkbench({
         return;
       } catch (e) {
         code = e instanceof ChainReadError ? e.code : "upstream_error";
+        console.warn(`[ponderis] browser live read for SN ${netuid} did not complete: ${code}`);
       }
     }
     settled = true;
@@ -384,10 +390,12 @@ export function CollusionWorkbench({
       show(cached, "cache");
       kept = ` Showing the last live read, block ${blockLabel(cached.block)}.`;
     }
+    // A labelled snapshot (recorded, cached or the bundled sample) keeps the workbench usable,
+    // so the miss is a quiet note; the alert card is only for a screen with nothing to price.
     setStatus({ kind: "error", message: `${failureText(code)}${kept}` });
     // initial.* is read once per mount, on purpose: the URL values only seed the first view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [netuid]);
+  }, [netuid, mode]);
 
   useEffect(() => {
     if (initial.live || !initialSnapshot) void loadLive();
@@ -578,6 +586,17 @@ export function CollusionWorkbench({
           <div className="h-full bg-gold transition-[width] duration-500" style={{ width: `${(Math.min(status.n + 1, 6) / 6) * 100}%` }} />
         </div>
       </Card>
+    ) : status.kind === "error" && snap ? (
+      <p className="max-w-[68ch] text-sm leading-relaxed text-muted-foreground" role="status">
+        Finney did not answer this read. {status.message.trim()} The snapshot labelled above is what the engine prices.{" "}
+        <button
+          type="button"
+          className="text-gold underline underline-offset-4 hover:text-foreground"
+          onClick={() => void loadLive()}
+        >
+          Read finney again
+        </button>
+      </p>
     ) : status.kind === "error" ? (
       <ErrorState
         title="Live read failed"
