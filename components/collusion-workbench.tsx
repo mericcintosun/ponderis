@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
-import { defaultTarget, findSubnet, minerUids, sampleSnapshot, type Snapshot } from "@/lib/data";
+import { defaultTarget, minerUids } from "@/lib/data/seed";
+import type { Snapshot } from "@/lib/types";
 import { cachedSnapshot, loadLiveSnapshot, saveSnapshot } from "@/lib/subtensor";
 import { blockLabel, pct, toInput } from "@/lib/summary";
 import { compareToChain, kappaSweep, priceCollusion, runEpoch } from "@/lib/yuma";
@@ -23,9 +24,16 @@ const KAPPAS = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8];
 
 type Status = { kind: "idle" } | { kind: "loading"; step: string; n: number } | { kind: "error"; message: string };
 
-export function CollusionWorkbench({ netuid, initial }: { netuid: number; initial: WorkbenchInitial }) {
-  const seed = findSubnet(netuid);
-  const [snap, setSnap] = useState<Snapshot | null>(() => (seed ? sampleSnapshot(seed) : null));
+export function CollusionWorkbench({
+  netuid,
+  initial,
+  initialSnapshot,
+}: {
+  netuid: number;
+  initial: WorkbenchInitial;
+  initialSnapshot: Snapshot | null;
+}) {
+  const [snap, setSnap] = useState<Snapshot | null>(initialSnapshot);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [kappa, setKappa] = useState(initial.kappa ?? snap?.params.kappa ?? 0.5);
   const [bp, setBp] = useState(initial.bondsPenalty ?? snap?.params.bondsPenalty ?? 1);
@@ -56,7 +64,7 @@ export function CollusionWorkbench({ netuid, initial }: { netuid: number; initia
   }, [netuid]);
 
   useEffect(() => {
-    if (initial.live || !seed) void loadLive();
+    if (initial.live || !initialSnapshot) void loadLive();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -138,7 +146,7 @@ export function CollusionWorkbench({ netuid, initial }: { netuid: number; initia
     <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div className="space-y-2">
         <h1 className="text-4xl md:text-5xl">
-          SN {netuid} <span className="text-muted-foreground">{snap?.label ?? seed?.workload ?? "live workbench"}</span>
+          SN {netuid} <span className="text-muted-foreground">{snap?.label ?? "live workbench"}</span>
         </h1>
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {snap ? (
@@ -188,8 +196,14 @@ export function CollusionWorkbench({ netuid, initial }: { netuid: number; initia
         {header}
         {statusLine}
         {status.kind !== "loading" ? (
-          <Card className="p-6 text-sm text-muted-foreground">
-            SN {netuid} is not on the bench, so there is no bundled sample. Load it live from finney to price it.
+          <Card className="space-y-4 p-6 text-sm">
+            <h2 className="text-2xl">No snapshot for SN {netuid} yet</h2>
+            <p className="max-w-[68ch] text-muted-foreground">
+              SN {netuid} is not on the bench, so there is no bundled sample. Read it live from finney to price it.
+            </p>
+            <Button variant="secondary" onClick={() => void loadLive()}>
+              Load live from finney
+            </Button>
           </Card>
         ) : null}
       </div>
@@ -278,6 +292,8 @@ export function CollusionWorkbench({ netuid, initial }: { netuid: number; initia
                 <figcaption className="mb-2 text-sm text-muted-foreground">
                   Takeover price as kappa moves (share of all validator stake). Current kappa in coral.
                 </figcaption>
+                <div className="overflow-x-auto">
+                <div className="min-w-[20rem]">
                 <div className="relative ml-7 flex h-40 items-end gap-[2px] border-b border-l border-border pl-1">
                   {[0.25, 0.5, 0.75].map((g) => (
                     <div key={g} className="pointer-events-none absolute inset-x-0 border-t border-border/50" style={{ bottom: `${g * 100}%` }}>
@@ -308,6 +324,8 @@ export function CollusionWorkbench({ netuid, initial }: { netuid: number; initia
                     </span>
                   ))}
                 </div>
+                </div>
+                </div>
               </figure>
             </CardContent>
           ) : null}
@@ -334,6 +352,8 @@ export function CollusionWorkbench({ netuid, initial }: { netuid: number; initia
             <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-md bg-gold" />chain</span>
             <span className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-md bg-primary" />engine</span>
           </div>
+          <div className="overflow-x-auto">
+          <div className="min-w-[28rem]">
           <div className="flex h-36 items-end gap-1 border-b border-border">
             {compare.map((u) => (
               <div key={u} className="flex h-full flex-1 items-end gap-[2px]" title={`UID ${u}: chain ${pct(snap.chainIncentive[u], 2)}, engine ${pct(model.chainEpoch.incentive[u], 2)}`}>
@@ -346,6 +366,8 @@ export function CollusionWorkbench({ netuid, initial }: { netuid: number; initia
             {compare.map((u) => (
               <span key={u} className="flex-1 truncate text-center tabular-nums">{u}</span>
             ))}
+          </div>
+          </div>
           </div>
         </CardContent>
       </Card>

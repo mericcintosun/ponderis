@@ -4,17 +4,19 @@ import { SceneSlot } from "@/components/scene-slot";
 import { SubnetDeck } from "@/components/subnet-deck";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { findSubnet, runs, sampleSnapshot, subnets } from "@/lib/data";
-import { blockLabel, pct, summarize } from "@/lib/summary";
+import { getAdapter } from "@/lib/adapter";
+import { blockLabel, pct } from "@/lib/summary";
 
 const words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 
-export default function Overview() {
-  const summaries = subnets.map((s) => summarize(sampleSnapshot(s)));
+export default async function Overview() {
+  const adapter = getAdapter();
+  const [summaries, runEntries] = await Promise.all([adapter.listSubnets(), adapter.listRuns()]);
   const priced = summaries.filter((s) => s.price.coalition.length > 0);
-  const cheapest = priced.reduce((a, b) => (b.price.shareOfTotal < a.price.shareOfTotal ? b : a), priced[0]);
+  const cheapest =
+    priced.length > 0 ? priced.reduce((a, b) => (b.price.shareOfTotal < a.price.shareOfTotal ? b : a)) : null;
   const deck = [...summaries].sort((a, b) => a.price.shareOfTotal - b.price.shareOfTotal);
-  const recent = runs.slice(0, 3);
+  const recent = runEntries.slice(0, 3);
 
   return (
     <div className="space-y-12">
@@ -65,15 +67,13 @@ export default function Overview() {
             Full history
           </Link>
         </div>
+        {recent.length === 0 ? (
+          <Card className="p-6 text-sm text-muted-foreground">
+            No runs yet. Open a subnet, price a collusion and share it to start the log.
+          </Card>
+        ) : null}
         <div className="grid gap-4 md:grid-cols-3">
-          {recent.map((r) => {
-            const seed = findSubnet(r.netuid);
-            if (!seed) return null;
-            const s = summarize(sampleSnapshot(seed), {
-              target: r.target,
-              topN: r.topN,
-              params: { kappa: r.kappa, bondsPenalty: r.bondsPenalty },
-            });
+          {recent.map(({ run: r, summary: s }) => {
             return (
               <Card key={r.id}>
                 <CardContent className="space-y-3 pt-5 text-sm">

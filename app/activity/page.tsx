@@ -3,25 +3,16 @@ import Link from "next/link";
 import { SceneSlot } from "@/components/scene-slot";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { findSubnet, runs, sampleSnapshot } from "@/lib/data";
-import { blockLabel, pct, summarize } from "@/lib/summary";
+import { getAdapter } from "@/lib/adapter";
+import { blockLabel, pct } from "@/lib/summary";
 
 export const metadata: Metadata = { title: "Activity" };
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
 
-export default function ActivityPage() {
-  const entries = runs.flatMap((r) => {
-    const seed = findSubnet(r.netuid);
-    if (!seed) return [];
-    const s = summarize(sampleSnapshot(seed), {
-      target: r.target,
-      topN: r.topN,
-      params: { kappa: r.kappa, bondsPenalty: r.bondsPenalty },
-    });
-    return [{ r, s }];
-  });
+export default async function ActivityPage() {
+  const entries = (await getAdapter().listRuns()).map(({ run, summary }) => ({ r: run, s: summary }));
 
   return (
     <div className="space-y-8">
@@ -72,6 +63,9 @@ export default function ActivityPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5 md:justify-end">
+                    <Badge variant={s.source === "live" ? "ok" : "outline"}>
+                      {s.source === "live" ? "Live read" : "Bundled sample"}
+                    </Badge>
                     <Badge variant="secondary">kappa {r.kappa.toFixed(2)}</Badge>
                     <Badge variant="secondary">bonds penalty {r.bondsPenalty.toFixed(2)}</Badge>
                     <Badge variant="outline">top {r.topN}</Badge>

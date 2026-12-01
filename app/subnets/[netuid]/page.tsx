@@ -2,19 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CollusionWorkbench, type WorkbenchInitial } from "@/components/collusion-workbench";
-import { findSubnet, subnets } from "@/lib/data";
+import { getAdapter } from "@/lib/adapter";
 
 type Params = Promise<{ netuid: string }>;
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-export function generateStaticParams() {
-  return subnets.map((s) => ({ netuid: String(s.netuid) }));
+export async function generateStaticParams() {
+  const list = await getAdapter().listSubnets();
+  return list.map((s) => ({ netuid: String(s.netuid) }));
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { netuid } = await params;
-  const seed = findSubnet(Number(netuid));
-  return { title: `SN ${netuid}${seed ? ` ${seed.workload}` : ""} workbench` };
+  const n = Number(netuid);
+  const snap = Number.isInteger(n) ? await getAdapter().getSnapshot(n) : null;
+  return { title: `SN ${netuid}${snap ? ` ${snap.label}` : ""} workbench` };
 }
 
 const num = (v: string | string[] | undefined, min: number, max: number) => {
@@ -36,6 +38,8 @@ export default async function SubnetPage({ params, searchParams }: { params: Par
     live: sp.live === "1",
   };
 
+  const initialSnapshot = await getAdapter().getSnapshot(netuid);
+
   return (
     <div className="ponderis-rise space-y-4">
       <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
@@ -44,7 +48,7 @@ export default async function SubnetPage({ params, searchParams }: { params: Par
         </Link>{" "}
         / SN {netuid}
       </nav>
-      <CollusionWorkbench key={netuid} netuid={netuid} initial={initial} />
+      <CollusionWorkbench key={netuid} netuid={netuid} initial={initial} initialSnapshot={initialSnapshot} />
     </div>
   );
 }

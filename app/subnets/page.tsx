@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import { SceneSlot } from "@/components/scene-slot";
-import { SubnetTable, type SubnetRow } from "@/components/subnet-table";
-import { sampleSnapshot, subnets } from "@/lib/data";
-import { summarize } from "@/lib/summary";
+import { SubnetTable } from "@/components/subnet-table";
+import { getAdapter } from "@/lib/adapter";
 
 export const metadata: Metadata = { title: "Subnets" };
 
-export default function SubnetsPage() {
-  const rows: SubnetRow[] = subnets.map((s) => ({ ...summarize(sampleSnapshot(s)), commitReveal: s.commitReveal }));
+export default async function SubnetsPage() {
+  const rows = await getAdapter().listSubnets();
   return (
     <div className="space-y-8">
       <header className="ponderis-rise grid items-end gap-6 md:grid-cols-[minmax(0,1fr)_16rem]">
