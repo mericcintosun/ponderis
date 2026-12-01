@@ -9,7 +9,10 @@
     "seed": "node -e \"console.log('seed: nothing to do yet')\""
   },
   "dependencies": {
+    "@polkadot/api": "^16.0.1",
     "@radix-ui/react-slot": "^1.1.2",
+    "@react-spring/web": "^10.1.2",
+    "@use-gesture/react": "^10.3.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.474.0",
