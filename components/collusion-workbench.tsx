@@ -1,35 +1,64 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { ErrorState } from "@/components/error-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
 import type { AdapterMode } from "@/lib/adapter";
-import { CONNECT_TIMEOUT_MS, METADATA_TIMEOUT_MS, READ_TIMEOUT_MS } from "@/lib/config";
+import { SERVER_READ_BUDGET_MS } from "@/lib/config";
 import { defaultTarget, minerUids } from "@/lib/data/seed";
 import { ChainReadError, HINTS, type ErrorCode } from "@/lib/errors";
-import { liveResponseSchema } from "@/lib/schemas";
-import type { Snapshot } from "@/lib/types";
-import { cachedSnapshot, loadLiveSnapshot, saveSnapshot } from "@/lib/subtensor";
+import { liveResponseSchema, snapshotSchema } from "@/lib/schemas";
+import { cachedSnapshot, saveRun, saveSnapshot } from "@/lib/store";
+import type { SavedRunSource, Snapshot } from "@/lib/types";
+import { loadLiveSnapshot } from "@/lib/subtensor";
 import { blockLabel, pct, toInput } from "@/lib/summary";
 import { compareToChain, kappaSweep, priceCollusion, runEpoch } from "@/lib/yuma";
 import { cn } from "@/lib/utils";
 
-/** How long the workbench waits for the server live route before reading in the browser. */
-const SERVER_READ_TIMEOUT_MS = CONNECT_TIMEOUT_MS + METADATA_TIMEOUT_MS + READ_TIMEOUT_MS;
+/** How long the workbench waits for the static recorded snapshot file. */
+const RECORDED_READ_BUDGET_MS = 5_000;
 
-/** Who produced the live snapshot on screen. "cache" is the last live read kept in this browser. */
-type Via = "server" | "browser" | "cache";
+/**
+ * Who produced the snapshot on screen. "recorded" is a live read recorded by npm run proof
+ * into public/snapshots/. "cache" is the last live read kept in this browser.
+ */
+type Via = "server" | "browser" | "recorded" | "cache";
 
 type ServerRead = { ok: true; snapshot: Snapshot } | { ok: false; error: ErrorCode };
+
+/**
+ * The live read recorded by `npm run proof` for this netuid, or null when there is none
+ * (404), it does not parse, or it does not arrive in time. Never throws.
+ */
+async function readRecorded(netuid: number): Promise<Snapshot | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), RECORDED_READ_BUDGET_MS);
+  try {
+    const res = await fetch(`/snapshots/sn${netuid}.json`, { signal: ctrl.signal });
+    if (!res.ok) return null;
+    const parsed = snapshotSchema.safeParse(await res.json());
+    if (!parsed.success || parsed.data.netuid !== netuid || parsed.data.source !== "live") return null;
+    return parsed.data;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Ask the Ponderis server for a live read. Never throws; every failure comes back as a code. */
 async function readViaServer(netuid: number): Promise<ServerRead> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), SERVER_READ_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), SERVER_READ_BUDGET_MS);
   try {
-    const res = await fetch(`/api/subnets/${netuid}/live`, { signal: ctrl.signal, cache: "no-store" });
+    // Default cache mode on purpose: "no-store" would add a no-cache request header, and the
+    // route's s-maxage is what lets the CDN answer a repeat demo click. The browser itself does
+    // not keep the reply (no max-age), and the snapshot names its block either way.
+    const res = await fetch(`/api/subnets/${netuid}/live`, { signal: ctrl.signal });
     let body: unknown;
     try {
       body = await res.json();
@@ -89,6 +118,21 @@ export interface WorkbenchInitial {
 
 const KAPPAS = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8];
 
+/** The scenario as a workbench URL. Share and the address bar sync use the same names. */
+function scenarioUrl(
+  origin: string,
+  netuid: number,
+  s: { kappa: number; bp: number; topN: number; target: number | null; live: boolean }
+): URL {
+  const u = new URL(`/subnets/${netuid}`, origin);
+  u.searchParams.set("k", s.kappa.toFixed(2));
+  u.searchParams.set("bp", s.bp.toFixed(2));
+  u.searchParams.set("top", String(s.topN));
+  if (s.target !== null) u.searchParams.set("target", String(s.target));
+  if (s.live) u.searchParams.set("live", "1");
+  return u;
+}
+
 type Status = { kind: "idle" } | { kind: "loading"; step: string; n: number } | { kind: "error"; message: string };
 
 export function CollusionWorkbench({
@@ -111,24 +155,52 @@ export function CollusionWorkbench({
   const [target, setTarget] = useState<number | null>(initial.target ?? null);
   const [armed, setArmed] = useState(initial.kappa !== undefined || initial.target !== undefined);
   const [copied, setCopied] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // The first chain snapshot shown seeds kappa, bonds penalty and target from the chain,
+  // unless the URL already set them. Later snapshots (recorded replaced by live, a refresh)
+  // never reset the sliders, so a drag made while a read is in flight survives it.
+  const seeded = useRef(false);
+  // Each loadLive call gets an id; a slower earlier call can never overwrite a newer one.
+  const loadId = useRef(0);
 
   const loadLive = useCallback(async () => {
+    const id = ++loadId.current;
+    const current = () => loadId.current === id;
     let steps = 0;
-    const apply = (live: Snapshot, from: Via) => {
-      saveSnapshot(live);
-      setSnap(live);
+    let settled = false;
+
+    const show = (s: Snapshot, from: Via) => {
+      setSnap(s);
       setVia(from);
-      setKappa(live.params.kappa);
-      setBp(live.params.bondsPenalty);
-      setTarget(null);
+      if (!seeded.current) {
+        seeded.current = true;
+        if (initial.kappa === undefined) setKappa(s.params.kappa);
+        if (initial.bondsPenalty === undefined) setBp(s.params.bondsPenalty);
+        if (initial.target === undefined) setTarget(null);
+      }
+    };
+    const applyLive = (live: Snapshot, from: Via) => {
+      settled = true;
+      if (!current()) return;
+      saveSnapshot(live);
+      show(live, from);
       setStatus({ kind: "idle" });
     };
 
-    // 1. The Ponderis server reads finney (ADAPTER_MODE=real).
+    // 0. The recorded live read (npm run proof) starts in parallel. A static file answers in
+    //    well under a second, so the screen shows a real block at once while finney is asked.
+    const recordedRead = readRecorded(netuid);
+    void recordedRead.then((rec) => {
+      if (rec && !settled && current()) show(rec, "recorded");
+    });
+
+    // 1. The Ponderis server reads finney (ADAPTER_MODE=real), within SERVER_READ_BUDGET_MS.
     setStatus({ kind: "loading", step: "Asking the Ponderis server to read finney", n: 0 });
     const server = await readViaServer(netuid);
+    if (!current()) return;
     if (server.ok) {
-      apply(server.snapshot, "server");
+      applyLive(server.snapshot, "server");
       return;
     }
 
@@ -137,24 +209,34 @@ export function CollusionWorkbench({
     if (browserCanHelp(code)) {
       setStatus({ kind: "loading", step: "Reading finney from your browser", n: ++steps });
       try {
-        const live = await loadLiveSnapshot(netuid, (step) => setStatus({ kind: "loading", step, n: ++steps }));
-        apply(live, "browser");
+        const live = await loadLiveSnapshot(netuid, (step) => {
+          if (current()) setStatus({ kind: "loading", step, n: ++steps });
+        });
+        applyLive(live, "browser");
         return;
       } catch (e) {
         code = e instanceof ChainReadError ? e.code : "upstream_error";
       }
     }
+    settled = true;
+    if (!current()) return;
 
-    // 3. The last live read kept in this browser, else the bundled sample stays on screen.
-    const cached = cachedSnapshot(netuid);
-    if (cached) {
-      setSnap(cached);
-      setVia("cache");
+    // 3. The recorded live read, 4. the last live read kept in this browser,
+    // 5. else the bundled sample stays on screen.
+    const recorded = await recordedRead;
+    if (!current()) return;
+    const cached = recorded ? null : cachedSnapshot(netuid);
+    let kept = "";
+    if (recorded) {
+      show(recorded, "recorded");
+      kept = ` Showing the live read recorded by npm run proof, block ${blockLabel(recorded.block)}.`;
+    } else if (cached) {
+      show(cached, "cache");
+      kept = ` Showing the last live read, block ${blockLabel(cached.block)}.`;
     }
-    setStatus({
-      kind: "error",
-      message: `${failureText(code)}${cached ? ` Showing the last live read, block ${blockLabel(cached.block)}.` : ""}`,
-    });
+    setStatus({ kind: "error", message: `${failureText(code)}${kept}` });
+    // initial.* is read once per mount, on purpose: the URL values only seed the first view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [netuid]);
 
   useEffect(() => {
@@ -172,7 +254,8 @@ export function CollusionWorkbench({
     const miners = minerUids(snap);
     const chainEpoch = runEpoch(input, snap.params);
     const accuracy = compareToChain(chainEpoch.incentive, snap.chainIncentive, miners);
-    const tgt = target ?? defaultTarget(snap);
+    // A target from the URL or an earlier snapshot only counts if it is a miner here.
+    const tgt = target !== null && miners.includes(target) ? target : defaultTarget(snap);
     return { input, miners, chainEpoch, accuracy, tgt };
   }, [snap, target]);
 
@@ -191,24 +274,58 @@ export function CollusionWorkbench({
     return kappaSweep(model.input, params, model.tgt, dTop, KAPPAS);
   }, [model, params, armed, dTop]);
 
-  const shareUrl = () => {
-    const u = new URL(`/subnets/${netuid}`, window.location.origin);
-    u.searchParams.set("k", kappa.toFixed(2));
-    u.searchParams.set("bp", bp.toFixed(2));
-    u.searchParams.set("top", String(topN));
-    if (model) u.searchParams.set("target", String(model.tgt));
-    if (snap?.source === "live") u.searchParams.set("live", "1");
-    return u.toString();
-  };
+  const isLive = snap?.source === "live";
+  // A page opened with live=1 keeps asking for a live read on reload, even while a sample shows.
+  const liveInUrl = isLive || initial.live === true;
+  const tgtForUrl = model?.tgt ?? null;
+
+  // The address bar always holds the scenario on screen (same names as the share link),
+  // so a reload or a copied address reopens the same view. One replaceState, no router call.
+  useEffect(() => {
+    if (!snap) return;
+    const u = scenarioUrl(window.location.origin, netuid, { kappa: dKappa, bp: dBp, topN: dTop, target: tgtForUrl, live: liveInUrl });
+    const next = `${u.pathname}${u.search}`;
+    if (next !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(window.history.state, "", next);
+    }
+  }, [netuid, snap, dKappa, dBp, dTop, tgtForUrl, liveInUrl]);
+
+  const shareUrl = () =>
+    scenarioUrl(window.location.origin, netuid, { kappa, bp, topN, target: tgtForUrl, live: isLive }).toString();
+
+  const savedSource = (): SavedRunSource => (via === "recorded" ? "recorded" : isLive ? "live" : "sample");
 
   const share = async () => {
-    const url = shareUrl();
+    if (!snap || !model || saving) return;
+    setSaving(true);
     try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
-    } catch {
-      window.prompt("Copy this link", url);
+      // Reuse the price on screen when it matches the sliders; otherwise price this exact scenario.
+      const p =
+        price && dKappa === kappa && dBp === bp && dTop === topN
+          ? price
+          : priceCollusion(model.input, { ...snap.params, kappa, bondsPenalty: bp }, model.tgt, topN);
+      saveRun({
+        netuid,
+        block: snap.block,
+        source: savedSource(),
+        kappa,
+        bondsPenalty: bp,
+        topN,
+        target: model.tgt,
+        shareOfTotal: p.coalition.length > 0 ? p.shareOfTotal : 0,
+        coalitionSize: p.coalition.length,
+        newRank: p.newRank,
+      });
+      const url = shareUrl();
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2200);
+      } catch {
+        window.prompt("Copy this link", url);
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -245,7 +362,7 @@ export function CollusionWorkbench({
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {snap ? (
             <Badge variant={snap.source === "live" ? "ok" : "outline"}>
-              {snap.source === "live" ? "Live read" : "Bundled sample"}
+              {snap.source !== "live" ? "Bundled sample" : via === "recorded" ? "Recorded live read" : "Live read"}
             </Badge>
           ) : null}
           {snap ? <span>Block {blockLabel(snap.block)}</span> : null}
@@ -260,7 +377,9 @@ export function CollusionWorkbench({
                   ? `Read by the Ponderis server from finney, block ${blockLabel(snap.block)}.`
                   : via === "browser"
                     ? `Read by your browser from finney, block ${blockLabel(snap.block)}.`
-                    : `Last live read kept in this browser, block ${blockLabel(snap.block)}: finney did not answer this time.`}
+                    : via === "recorded"
+                      ? `Recorded live read from finney by npm run proof, block ${blockLabel(snap.block)}.${status.kind === "loading" ? " Loading the current block." : ""}`
+                      : `Last live read kept in this browser, block ${blockLabel(snap.block)}: finney did not answer this time.`}
             </p>
           ) : null}
           <p>
@@ -274,8 +393,8 @@ export function CollusionWorkbench({
         <Button variant="secondary" onClick={() => void loadLive()} disabled={status.kind === "loading"}>
           {status.kind === "loading" ? "Reading finney" : snap?.source === "live" ? "Refresh from finney" : "Load live from finney"}
         </Button>
-        <Button variant="outline" onClick={() => void share()} disabled={!snap}>
-          {copied ? "Link copied" : "Share link"}
+        <Button variant="outline" onClick={() => void share()} disabled={!snap || saving}>
+          {saving ? "Saving run" : copied ? "Link copied, run saved" : "Share link"}
         </Button>
         <Button variant="outline" onClick={exportJson} disabled={!snap}>
           Export JSON
@@ -296,10 +415,11 @@ export function CollusionWorkbench({
         </div>
       </Card>
     ) : status.kind === "error" ? (
-      <Card className="border-bad/60 p-4 text-sm" role="alert">
-        <p className="font-medium text-bad">Live read failed. Nothing below is invented: it is the snapshot labelled above.</p>
-        <p className="mt-1 break-words text-muted-foreground">{status.message}</p>
-      </Card>
+      <ErrorState
+        title="Live read failed"
+        message={`${status.message} ${snap ? "Nothing below is invented: it is the snapshot labelled above." : "There is no snapshot of this subnet to show."}`}
+        onRetry={() => void loadLive()}
+      />
     ) : null;
 
   if (!snap || !model || !params) {
@@ -307,16 +427,14 @@ export function CollusionWorkbench({
       <div className="space-y-6">
         {header}
         {statusLine}
-        {status.kind !== "loading" ? (
-          <Card className="space-y-4 p-6 text-sm">
-            <h2 className="text-2xl">No snapshot for SN {netuid} yet</h2>
-            <p className="max-w-[68ch] text-muted-foreground">
-              SN {netuid} is not on the bench, so there is no bundled sample. Read it live from finney to price it.
-            </p>
-            <Button variant="secondary" onClick={() => void loadLive()}>
-              Load live from finney
-            </Button>
-          </Card>
+        {status.kind === "idle" ? (
+          <EmptyState
+            title={`No snapshot for SN ${netuid} yet`}
+            body={`SN ${netuid} is not on the bench, so there is no bundled sample. Read it live from finney to price it.`}
+            href={`/subnets/${netuid}?live=1`}
+            cta={`Read SN ${netuid} from finney`}
+            onAction={() => void loadLive()}
+          />
         ) : null}
       </div>
     );

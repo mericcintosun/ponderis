@@ -35,6 +35,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ netuid:
     return NextResponse.json(fail, { status: STATUS[live.error] ?? 502, headers: { "Cache-Control": "no-store" } });
   }
 
+  // A repeat demo click within 12 s is served by the CDN; up to 60 s more it gets the
+  // stale copy while the CDN refreshes. The snapshot carries its block, so the UI never
+  // shows a cached read as newer than it is. Failures are never cached.
   const body: ApiResult<Snapshot> = { ok: true, data: live.snapshot, source: "live", block: live.snapshot.block };
-  return NextResponse.json(body, { status: 200, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(body, {
+    status: 200,
+    headers: { "Cache-Control": "public, s-maxage=12, stale-while-revalidate=60" },
+  });
 }
