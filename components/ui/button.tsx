@@ -20,10 +20,11 @@ const buttonVariants = cva(
         link: "h-auto px-0 text-gold underline decoration-gold/40 underline-offset-4 hover:decoration-gold",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 px-3 text-xs",
+        // 44 px touch targets below md, the compact desktop sizes from md up.
+        default: "h-11 px-4 py-2 md:h-9",
+        sm: "h-11 px-3 text-xs md:h-8",
         lg: "h-11 px-6 text-base",
-        icon: "h-9 w-9",
+        icon: "size-11 md:size-9",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

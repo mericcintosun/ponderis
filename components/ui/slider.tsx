@@ -9,7 +9,11 @@ interface SliderProps extends Omit<React.ComponentProps<"input">, "type" | "onCh
   hint?: string;
 }
 
-/** Labelled range control in the shadcn form: native input for keyboard and screen readers, conservatory skin. */
+/**
+ * Labelled range control in the shadcn form: native input for keyboard and screen readers, conservatory skin.
+ * The input is 44 px tall for touch, but its background is clipped to the content box inside
+ * 18 px of vertical padding, so the visible track stays 8 px.
+ */
 function Slider({ label, value, onValueChange, format, hint, className, id, ...props }: SliderProps) {
   const autoId = React.useId();
   const inputId = id ?? autoId;
@@ -26,7 +30,7 @@ function Slider({ label, value, onValueChange, format, hint, className, id, ...p
         type="range"
         value={value}
         onChange={(e) => onValueChange(Number(e.target.value))}
-        className="h-2 w-full cursor-pointer appearance-none rounded-md bg-secondary accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-11 w-full cursor-pointer appearance-none rounded-md bg-secondary bg-clip-content py-[18px] accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         {...props}
       />
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
