@@ -84,3 +84,5 @@ Rules:
 - every interaction is driven by the real seed data; a decorative animation with no product meaning does not count as a signature
 
 ## Amendments (append-only; later phases add dated lines here, never edit anything above)
+
+- 2026-12-01: kit interaction 3 is a magnetic pull on the rail CTA "Price a collusion" (components/magnetic-cta.tsx), strength = 1 - cheapest bench share, clamped 0.3 to 1.
