@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CollusionWorkbench, type WorkbenchInitial } from "@/components/collusion-workbench";
 import { adapterMode, getAdapter } from "@/lib/adapter";
+import { scenarioQuerySchema, type ScenarioQuery } from "@/lib/schemas";
 
 type Params = Promise<{ netuid: string }>;
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -19,23 +20,23 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: `SN ${netuid}${snap ? ` ${snap.label}` : ""} workbench` };
 }
 
-const num = (v: string | string[] | undefined, min: number, max: number) => {
-  const x = Number(Array.isArray(v) ? v[0] : v);
-  return v !== undefined && Number.isFinite(x) && x >= min && x <= max ? x : undefined;
-};
-
 export default async function SubnetPage({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { netuid: raw } = await params;
   const sp = await searchParams;
   const netuid = Number(raw);
   if (!Number.isInteger(netuid) || netuid < 0 || netuid > 4095) notFound();
 
+  // Every field is bounded in lib/schemas.ts; a bad value becomes undefined (the default).
+  const parsed = scenarioQuerySchema.safeParse(sp);
+  const q: ScenarioQuery = parsed.success
+    ? parsed.data
+    : { k: undefined, bp: undefined, top: undefined, target: undefined, live: undefined };
   const initial: WorkbenchInitial = {
-    kappa: num(sp.k, 0.3, 0.8),
-    bondsPenalty: num(sp.bp, 0, 1),
-    topN: num(sp.top, 1, 20),
-    target: num(sp.target, 0, 4095),
-    live: sp.live === "1",
+    kappa: q.k,
+    bondsPenalty: q.bp,
+    topN: q.top,
+    target: q.target,
+    live: q.live === "1",
   };
 
   const initialSnapshot = await getAdapter().getSnapshot(netuid);

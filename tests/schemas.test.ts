@@ -1,5 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { liveResponseSchema, netuidParamSchema } from "../lib/schemas";
+import { liveResponseSchema, netuidParamSchema, scenarioQuerySchema } from "../lib/schemas";
+
+describe("scenarioQuerySchema", () => {
+  it.each([
+    ["k", "9", undefined],
+    ["top", "0", undefined],
+    ["target", "-1", undefined],
+    ["k", "0.60", 0.6],
+    ["top", "2.5", undefined],
+    ["bp", "", undefined],
+    ["target", "255", 255],
+  ] as const)("%s=%s gives %s", (key, raw, expected) => {
+    const r = scenarioQuerySchema.parse({ [key]: raw });
+    expect(r[key]).toBe(expected);
+  });
+
+  it("opens the default scenario on a link with no query", () => {
+    const r = scenarioQuerySchema.parse({});
+    expect(r.k).toBeUndefined();
+    expect(r.live).toBeUndefined();
+  });
+
+  it("reads live only as the literal 1", () => {
+    expect(scenarioQuerySchema.parse({ live: "1" }).live).toBe("1");
+    expect(scenarioQuerySchema.parse({ live: "true" }).live).toBeUndefined();
+  });
+});
 
 describe("netuidParamSchema", () => {
   it("accepts a netuid path segment", () => {

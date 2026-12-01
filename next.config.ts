@@ -18,6 +18,21 @@ const nextConfig: NextConfig = {
   // The server live read (app/api/subnets/[netuid]/live) loads @polkadot/api from
   // node_modules at runtime instead of bundling it, which keeps its wasm crypto intact.
   serverExternalPackages: ["@polkadot/api"],
+  // Baseline response headers. No CSP yet: the polkadot wasm, the wss: reads and Next's
+  // inline scripts need a tested policy first (see SECURITY.md and HANDOFF.md).
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
