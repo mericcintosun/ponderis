@@ -1,10 +1,27 @@
 # Ponderis
 
-Ponderis replays Yuma Consensus on a Bittensor subnet's weights in your browser, checks the result against the chain's own incentive vector, and tells you how much validator stake it takes to push one chosen miner into the top ranks.
+Ponderis replays Yuma Consensus on a Bittensor subnet's weights in your browser, checks the result against the chain's own incentive vector, and tells you how much validator stake it takes to push one chosen miner into the top ranks. Subnet owners change hyperparameters like kappa on instinct; Ponderis puts a price on that choice before the vote.
 
-> Live demo: https://ponderis.vercel.app
+Live: https://ponderis.vercel.app. Click "Price a collusion" in the rail (DEMO steps 5 to 7).
 
-Track: **Developer Tools & Infrastructure** (2026 Bittensor Global Hackathon).
+Live demo: steps 2 to 7 read Bittensor finney live (labelled "Live read" with the block); the bench and seeded runs are labelled "Bundled sample".
+
+Track: **Developer Tools & Infrastructure** (2026 Bittensor Global Hackathon). For subnet owners who face a hyperparameter vote, teams designing a new subnet, and validator operators.
+
+## Try it in 60 seconds
+
+- Open `/`. The welcome state names the cheapest takeover on the bench; throw the deck (or press Previous and Next) to walk all twelve bundled samples.
+- Open `/subnets`, type a netuid in "Read any subnet from finney". The workbench loads the weight matrix and validator stake with the block number.
+- Click "Price a collusion" in the rail. It opens SN 27, target UID 255, goal top 5: 2 validators with 47.9% of stake lift it from zero incentive to rank 2. Drag kappa from 0.50 to 0.60 and the spring gauge settles at 67.1% with 3 validators. Bonds penalty moves the attackers' payoff, not the price.
+- Press "Share link". The run is saved in this browser and listed at the top of `/activity`; the link opens cold with the same scenario.
+
+## Addresses
+
+| What | Where |
+| --- | --- |
+| Live app | https://ponderis.vercel.app |
+
+There are no contracts: Ponderis only reads the chain.
 
 ## The problem
 
@@ -19,10 +36,27 @@ Type a netuid. Ponderis reads the subnet's storage from the public finney RPC (n
 1. **Replays the epoch.** A TypeScript Yuma engine computes stake-weighted kappa consensus, clipping, ranks, incentive, bond EMA with bonds penalty, and dividends.
 2. **Scores itself against the chain.** Engine incentive is compared with the chain's `Incentive` vector: Spearman rank correlation, L1 error, and the list of UIDs that drift. If the engine disagrees with the chain, the page says so.
 3. **Prices a collusion.** Pick a miner. Active validators join a coalition in descending stake order until the miner reaches the top N, then a 20-step binary search finds the smallest share of the coalition's weight that has to be diverted. The answer reads like: "3 validators with 31.2% of stake move UID 73 from rank 61 to rank 5."
-4. **Lets you move the rules.** Kappa, bonds penalty and the top-N goal are sliders. The price is recomputed as you drag, with a staircase chart of the price across kappa 0.30 to 0.80.
+4. **Lets you move the rules.** Kappa, bonds penalty and the top-N goal are sliders. The price is recomputed in a Web Worker as you drag, with a staircase chart of the price across kappa 0.30 to 0.80.
 5. **Shares the result.** One link carries netuid, kappa, bonds penalty, target and goal. JSON export gives the full scenario and both incentive vectors, ready to diff against `yuma-simulation` in Python.
 
 One finding the tool surfaces right away: validators whose weights are older than the activity cutoff do not vote, so kappa is measured against *active* stake. On a subnet where idle validators hold 38% of stake, a kappa of 0.50 means a coalition with about 31% of all stake can capture incentive.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  page["app/subnets/[netuid]/page.tsx"] --> wb["components/collusion-workbench.tsx"]
+  page --> adapter["lib/adapter.ts / lib/adapter.real.ts"]
+  wb -->|price and kappa sweep| worker["lib/yuma.worker.ts"]
+  worker --> yuma["lib/yuma.ts"]
+  wb -->|fetch| live["app/api/subnets/[netuid]/live/route.ts"]
+  live --> adapter
+  adapter --> reader["lib/chain/read-snapshot.ts"]
+  wb -->|browser read| reader
+  reader -->|wss| finney[("Bittensor finney")]
+  wb -->|recorded read| snaps["public/snapshots/"]
+  wb -->|saved runs, last live read| store["lib/store.ts"]
+```
 
 ## How it uses Bittensor
 
@@ -39,7 +73,7 @@ The twelve subnets on the bench are **bundled samples**: seeded metagraphs shape
 
 ## Tech stack
 
-Next.js 15 (App Router), TypeScript strict, Tailwind CSS v4, shadcn-style primitives, `@polkadot/api`, `zod` for edge validation, a Web Worker (`lib/yuma.worker.ts`) that runs collusion pricing and the kappa sweep off the main thread, `@react-spring/web` with `@use-gesture/react` for the throwable subnet deck and the spring price gauge, Vitest for tests, `tsx` for the seed and proof scripts, Vercel.
+Next.js 15 (App Router), React 19, TypeScript 5 (strict), Tailwind CSS 4, shadcn-style primitives, `@polkadot/api` 16, zod 4 for edge validation, a Web Worker (`lib/yuma.worker.ts`) that runs collusion pricing and the kappa sweep off the main thread, `@react-spring/web` 10 with `@use-gesture/react` 10 for the throwable subnet deck, the spring price gauge and the magnetic "Price a collusion" button in the rail, Vitest 3 for tests, tsx 4 for the seed and proof scripts, Vercel.
 
 ## Track entry
 
@@ -55,12 +89,10 @@ No sponsor bounties exist in this hackathon; one submission enters all three row
 
 ```bash
 npm install
-npm run dev
-# open http://localhost:3000
-npm test         # Vitest: engine, decoder and schema cases in tests/
-npm run proof    # live finney reads plus the test count, written into the Proof section below,
-                 # and each read recorded to public/snapshots/sn<netuid>.json
-npm run demo:reset
+npm run dev          # open http://localhost:3000
+npm test             # Vitest: engine, decoder and schema cases in tests/
+npm run proof        # live finney reads written into the Proof section, recorded to public/snapshots/
+npm run demo:reset   # regenerate fixtures/bench.json and list the recorded reads
 ```
 
 `npm run seed` writes `fixtures/bench.json`, every bench summary and run as plain JSON for diffing against Python `yuma-simulation`.
@@ -69,17 +101,13 @@ npm run demo:reset
 
 ### Demo reset
 
-```bash
-npm run demo:reset
-```
-
-It regenerates `fixtures/bench.json`, validates every recorded live read in `public/snapshots/` and prints which netuids have one, then prints the one browser step: open `/activity` and press "Clear this browser's runs". The chain needs no reset because Ponderis only reads it. Live numbers move with the block and the UI always names the block, so a repeatable walk-through compares bench samples and recorded reads, not live ones.
+`npm run demo:reset` regenerates `fixtures/bench.json`, validates every recorded live read in `public/snapshots/` and prints which netuids have one, then prints the one browser step: open `/activity` and press "Clear this browser's runs". The chain needs no reset because Ponderis only reads it. Live numbers move with the block and the UI always names the block, so a repeatable walk-through compares bench samples and recorded reads, not live ones.
 
 No environment variables are required and no key exists. To point at your own node, copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUBTENSOR_RPC`. Set `ADAPTER_MODE=real` to have the server read finney live; `PROOF_NETUIDS` picks the netuids `npm run proof` reads.
 
 Routes:
 
-- `/` overview: the bench as a throwable deck, cheapest takeover first
+- `/` overview: the cheapest takeover in one sentence, then the bench as a throwable deck
 - `/subnets` every bench subnet with filter and search, plus "read any netuid from finney"
 - `/subnets/[netuid]` the workbench: sliders, collusion price, engine accuracy, weight matrix, share and export
 - `/activity` runs saved in this browser with Share link, then the seeded runs, each recomputed by the engine on load
@@ -98,24 +126,24 @@ Filled by `npm run proof`. Nothing here is typed by hand.
 Live reads:
 
 <!-- PROOF:BEGIN live-read -->
-Live reads by `npm run proof` at 2026-12-01 03:55 UTC. Spearman and L1 compare engine incentive with the chain's `Incentive` vector at the chain's own hyperparameters. Prices use the default target (a near-zero miner) and goal top 5. "moves with kappa" is yes when the two prices differ. "engine ms" is the wall time of the two pricing runs. Each successful read is recorded to `public/snapshots/sn<netuid>.json` (recorded this run: SN 8, SN 19, SN 27, SN 1, SN 4, SN 9, SN 51, SN 64).
+Live reads by `npm run proof` at 2026-12-01 04:12 UTC. Spearman and L1 compare engine incentive with the chain's `Incentive` vector at the chain's own hyperparameters. Prices use the default target (a near-zero miner) and goal top 5. "moves with kappa" is yes when the two prices differ. "engine ms" is the wall time of the two pricing runs. Each successful read is recorded to `public/snapshots/sn<netuid>.json` (recorded this run: SN 8, SN 19, SN 27, SN 1, SN 4, SN 9, SN 51, SN 64).
 
 | netuid | block | UIDs | endpoint | read ms | Spearman | L1 | price at kappa 0.50 | price at kappa 0.60 | moves with kappa | engine ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | #9,624,434 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 4216 | 0.521 | 1.1153 | 83.0% (1 validator, UID 150 to rank 3) | 83.0% (1 validator, UID 150 to rank 3) | no | 974 |
-| 19 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1863 | 1.000 | 0.1124 | 55.3% (1 validator, UID 153 to rank 5) | 55.3% (1 validator, UID 153 to rank 5) | no | 842 |
-| 27 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1874 | 1.000 | 0.0000 | 47.9% (2 validators, UID 255 to rank 2) | 67.1% (3 validators, UID 255 to rank 2) | yes | 866 |
-| 1 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1791 | 1.000 | 0.0000 | UID 211 already in top 5 | UID 211 already in top 5 | no | 78 |
-| 4 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1825 | 1.000 | 0.0000 | UID 7 already in top 5 | UID 7 already in top 5 | no | 77 |
-| 9 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1832 | 1.000 | 0.0000 | UID 171 already in top 5 | UID 171 already in top 5 | no | 85 |
-| 51 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1843 | 0.929 | 0.0114 | 22.5% (1 validator, UID 32 to rank 5) | 22.5% (1 validator, UID 32 to rank 5) | no | 1010 |
-| 64 | #9,624,436 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1918 | 1.000 | 0.0001 | 50.6% (1 validator, UID 110 to rank 5) | 50.6% (1 validator, UID 110 to rank 5) | no | 832 |
+| 8 | #9,624,521 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 4154 | 0.521 | 1.1153 | 83.0% (1 validator, UID 150 to rank 3) | 83.0% (1 validator, UID 150 to rank 3) | no | 1032 |
+| 19 | #9,624,522 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1891 | 1.000 | 0.1124 | 55.3% (1 validator, UID 153 to rank 5) | 55.3% (1 validator, UID 153 to rank 5) | no | 931 |
+| 27 | #9,624,522 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1839 | 1.000 | 0.0000 | 47.9% (2 validators, UID 255 to rank 2) | 67.1% (3 validators, UID 255 to rank 2) | yes | 977 |
+| 1 | #9,624,522 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1785 | 1.000 | 0.0000 | UID 211 already in top 5 | UID 211 already in top 5 | no | 132 |
+| 4 | #9,624,522 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1823 | 1.000 | 0.0000 | UID 7 already in top 5 | UID 7 already in top 5 | no | 80 |
+| 9 | #9,624,522 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1747 | 1.000 | 0.0000 | UID 171 already in top 5 | UID 171 already in top 5 | no | 83 |
+| 51 | #9,624,523 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1826 | 0.929 | 0.0114 | 22.5% (1 validator, UID 32 to rank 5) | 22.5% (1 validator, UID 32 to rank 5) | no | 912 |
+| 64 | #9,624,523 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1745 | 1.000 | 0.0119 | 50.6% (1 validator, UID 110 to rank 5) | 50.6% (1 validator, UID 110 to rank 5) | no | 834 |
 <!-- PROOF:END live-read -->
 
 Demo netuid (the first scanned netuid where the price exists at kappa 0.50 and 0.60, moves between them, and Spearman is at least 0.95):
 
 <!-- PROOF:BEGIN demo-netuid -->
-Demo netuid: **SN 27** (block #9,624,435, Spearman 1.000).
+Demo netuid: **SN 27** (block #9,624,522, Spearman 1.000).
 
 Target UID 255, goal top 5. At kappa 0.50, 2 validators with 47.9% of stake move it from zero incentive to rank 2. At kappa 0.60 it takes 3 validators with 67.1%.
 
@@ -138,4 +166,8 @@ This repository was started during the hackathon. No pre-existing project code i
 
 ## AI use
 
-We used AI coding assistants for scaffolding and boilerplate. Architecture, product decisions, and final code review are our own.
+The hackathon page states no AI policy. An AI coding agent wrote code in this repository under human direction; the builder set the product, the identity and every scope decision, and reviewed the result. The product itself calls no AI model: every number on screen comes from the Yuma engine and finney.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

@@ -1,5 +1,61 @@
 # HANDOFF: Ponderis
 
+## Phase 5: the conservatory pass: rail awareness, magnetic CTA, scene family, submission package
+
+**Goal:** a judge opening https://ponderis.vercel.app cold sees a finished product in 10 seconds: a one-sentence welcome with the deck above the 390 px fold, a rail that tracks the overview sections, a rail CTA that leans toward the pointer, a scene on every route, and README plus SUBMISSION.md ready to paste.
+
+**Status per slice:**
+- A1 (welcome state): done, not built. `app/page.tsx`: small muted kicker "Twelve subnets on the bench, priced by the Yuma engine on this page load" (`words[summaries.length]`, still seed-driven), h1 "SN {cheapest.netuid} can be taken over with {pct} of validator stake." in INK with the share in coral and the tail in italic (two treatments), one 23-word body sentence, the gold `DEMO_PATH` link deleted. Scene 1 sits right of the welcome at lg and after the deck below lg (`order-last lg:order-none`). Latest runs cards dropped `r.note`. "Full history" goes through `Button asChild variant="link"`. Deck link is now a ghost "Open SN n" button.
+- A2 (rail section awareness): done, not built. `components/rail-sections.tsx` ("use client", IntersectionObserver, `rootMargin: "-30% 0px -55% 0px"`), rendered under Overview on `/` only, `hidden md:block`. Sections carry `id="welcome"`, `id="bench"`, `id="runs"` with `scroll-mt-6`. The mobile top bar was already solid `bg-background border-b border-border`, sticky, no blur; unchanged.
+- A3 (footer, primitives, states): done. Footer is one sentence plus Source and hackathon links (`Button asChild variant="link"`, `_blank` with `rel="noopener noreferrer"`). Card default is `rounded-md`. EmptyState, ErrorState and not-found carry a LeafRule; `app/error.tsx` Back link is a Button link. No bare `<button>`, `<input>` or `<select>` outside `components/ui/` (there were none before either).
+- B1 (scene family): done. Slots 4 (workbench, above the engine against chain bars, 1280x420), 5 (EmptyState, 560x560, rendered at 6 to 8 rem), 6 (`/activity` closing scene, 1200x360). New SVGs `public/illustrations/scene-4.svg`, `scene-5.svg`, `scene-6.svg`; token hexes only, no comments, no double hyphen. CLAUDE.md lists `public/illustrations/` under "Never touch": the phase spec asked for these three new files, and no existing file there was changed.
+- B2 (magnetic CTA): done, not built. `components/magnetic-cta.tsx` (useGesture onMove/onHover plus useSpring, config tension 320 friction 18). The 24 px padded wrapper (`md:-m-6 md:p-6`, `touch-action: manipulation`) catches the pointer from md up. `app/layout.tsx` is now async and passes `cheapest = { netuid, share }` to `<AppRail cheapest>`; the rail shows "Cheapest on the bench: SN 56 at 26.0%" from md up.
+- B3 (motion sweep): done. `ponderis-rise` on the three `/` sections (welcome uses the nth-child group), the workbench result card and the scene 6 image; `/activity` list keeps `ponderis-rise-group`. globals.css adds smooth anchor scrolling only under `prefers-reduced-motion: no-preference`, and `scroll-behavior: auto` in the reduce block.
+- C1 (README): done. Two-sentence top, Live line, data line, "Try it in 60 seconds", Addresses table (one row), Architecture mermaid of real modules, Quickstart (5 commands), stack line matched to package.json majors, AI-use disclosure, License section. Track table and the three PROOF blocks are byte-identical.
+- C2 (SUBMISSION.md, hygiene): done. `.gitignore` already had `.env*` plus `!.env.example`; `.env.example` already listed all four variables. No change to either; `.farm-live.json` untouched.
+
+**Decisions:**
+- Magnet strength mapping: `strength = 1 - share`, where `share` is the lowest non-empty `price.shareOfTotal` on the bench (computed in `app/layout.tsx` with the same rule as `app/page.tsx`), clamped to 0.3..1 inside `MagneticCta`. Max shift is 8 px times strength and max tilt is 3deg times strength. With the current bench (SN 56 at 26.0%) the strength is 0.74, so the button moves up to about 5.9 px and tilts up to about 2.2deg. Without a priced subnet the strength falls back to 0.3.
+- The magnet ignores touch pointers, resets on keyboard focus (`onFocusCapture` sets zero), and applies nothing under reduced motion. Server HTML renders `translate3d(0px,0px,0) rotate(0deg)`, which is at rest.
+- The h1 keeps the share as `text-primary` because it also has an italic tail (banned prop 7 needs two treatments). The kicker line is a plain muted `<p>`, not a badge.
+- The welcome, scene and bench sit in one grid so the scene can come after the deck on mobile without a second `SceneSlot n={1}` call.
+- Rail section anchors are `<a href="#id">` links in server HTML; only `aria-current="location"` and the gold border come from the observer.
+- DELIVERY.md still has a line about the builder adding a demo link to the form; it is not in the README, SUBMISSION.md or docs/ grep scope, and it was left as written in Phase 4.
+
+**Scene slots:** all six are SVG fallbacks (`public/illustrations/scene-1.svg` to `scene-6.svg`); no `public/brand/scene-*.png` upload exists.
+
+**Failed attempts:** none. No command was run.
+
+**Files changed:** app/page.tsx, app/layout.tsx, app/globals.css, app/error.tsx, app/not-found.tsx, app/activity/page.tsx, app/subnets/page.tsx, components/app-rail.tsx, components/rail-sections.tsx (new), components/magnetic-cta.tsx (new), components/subnet-deck.tsx, components/empty-state.tsx, components/error-state.tsx, components/collusion-workbench.tsx, components/ui/card.tsx, public/illustrations/scene-4.svg (new), public/illustrations/scene-5.svg (new), public/illustrations/scene-6.svg (new), README.md, SUBMISSION.md (new), LICENSE (new), IDENTITY.md (Amendments line only), HANDOFF.md, .farm-commits.json.
+
+**Commands run:** none, the runner runs them. Test commands: `npm test`, `npm run proof`.
+
+**Unverified (needs a command or a browser):**
+- `npm run build`: in particular the `useGesture` onMove event narrowing (`"pointerType" in event`) in `components/magnetic-cta.tsx`, and `app/layout.tsx` as an async server layout calling `getAdapter().listSubnets()` (12 sample summaries, the same work `/` already does).
+- That the deck starts inside the first 844 px at 390 px wide (estimated top at about 470 px: top bar, kicker, a three-line h1, a three-line sentence, the bench heading).
+- That the IntersectionObserver band picks Bench and Latest runs at the right scroll positions on a 1440 px desktop.
+- Lighthouse scores, and that `/illustrations/scene-4.svg` to `scene-6.svg` return 200 after deploy.
+- `.farm-commits.json`: commit 2 (`rail-sections.tsx`) is only imported by `app-rail.tsx` in commit 5, and the footer change lives in `app/layout.tsx` in commit 5; intermediate commits build, the closing state carries everything.
+
+**Open questions (still pending):**
+- Root TAO stake times `TaoWeight`, Yuma 3, liquid alpha: waiting on approval before any `lib/yuma.ts` math change.
+- CSP: approve the report-only first step?
+- Rate limit on the live route: Vercel firewall rule or an in-route token bucket?
+
+**Manual submit checklist (builder):**
+- [ ] Checkpoint #1: project proposal by 6 Dec 2026 15:59 UTC.
+- [ ] Checkpoint #2: working prototype by 22 Dec 2026.
+- [ ] Final deadline: 12 Jan 2027 15:59 UTC.
+- [ ] Select Track "Developer Tools & Infrastructure" in the form.
+- [ ] Team member names and the 18+ eligibility confirmation, filled by the builder.
+- [ ] Paste the demo video link straight into the form.
+- [ ] Share the gallery link for community voting.
+- [ ] KYC for payout.
+
+**Next best step:** Phase 6 judge-round fixes.
+
+---
+
 ## Phase 4: spring price gauge in a worker, honest wow on SN 27, responsive shell, security pass
 
 **Goal:** On `/subnets/27?live=1&k=0.50&target=255&top=5`, dragging kappa from 0.50 to 0.60 springs the price gauge from 47.9% to 67.1% while the engine runs off the main thread. The rail CTA opens that scenario, the shell meets 44 px touch targets, and the read-only security notes are written.
