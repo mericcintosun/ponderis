@@ -18,6 +18,15 @@ const nextConfig: NextConfig = {
   // The server live read (app/api/subnets/[netuid]/live) loads @polkadot/api from
   // node_modules at runtime instead of bundling it, which keeps its wasm crypto intact.
   serverExternalPackages: ["@polkadot/api"],
+  // See build/octal-safe-loader.cjs: keeps the minifier from emitting an octal escape in a
+  // template literal inside the sr25519 code, which broke the browser chunk on parse.
+  webpack(config) {
+    config.module.rules.push({
+      test: /[\\/]node_modules[\\/](@scure[\\/]sr25519|@polkadot[\\/]util-crypto)[\\/].*\.(m?js|cjs)$/,
+      use: [{ loader: path.join(process.cwd(), "build", "octal-safe-loader.cjs") }],
+    });
+    return config;
+  },
   // Baseline response headers. No CSP yet: the polkadot wasm, the wss: reads and Next's
   // inline scripts need a tested policy first (see SECURITY.md and HANDOFF.md).
   async headers() {
