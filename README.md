@@ -37,7 +37,7 @@ The twelve subnets on the bench are **bundled samples**: seeded metagraphs shape
 
 ## Tech stack
 
-Next.js 15 (App Router), TypeScript strict, Tailwind CSS v4, shadcn-style primitives, `@polkadot/api`, `@react-spring/web` with `@use-gesture/react` for the throwable subnet deck, Vercel.
+Next.js 15 (App Router), TypeScript strict, Tailwind CSS v4, shadcn-style primitives, `@polkadot/api`, `@react-spring/web` with `@use-gesture/react` for the throwable subnet deck, `tsx` for the seed script, Vercel.
 
 ## Quickstart
 
@@ -46,6 +46,8 @@ npm install
 npm run dev
 # open http://localhost:3000
 ```
+
+`npm run seed` writes `fixtures/bench.json`, every bench summary and run as plain JSON for diffing against Python `yuma-simulation`.
 
 No environment variables are required. To point at your own node, copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUBTENSOR_RPC`.
 

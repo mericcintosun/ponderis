@@ -1,11 +1,11 @@
 import { ImageResponse } from "next/og";
+import { OG_COLORS as C } from "@/lib/og-colors";
 
 export const alt = "Ponderis: price a validator collusion on any Bittensor subnet";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-// ImageResponse cannot read CSS variables, so the IDENTITY.md key-block hexes live here.
-const C = { ground: "#0e1a12", surface: "#142418", line: "#2c4633", ink: "#ecf2e8", coral: "#ef6a4d", gold: "#d9a441" };
+// ImageResponse cannot read CSS variables, so colors come from lib/og-colors.ts.
 
 export default function OpengraphImage() {
   return new ImageResponse(
@@ -18,7 +18,7 @@ export default function OpengraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: 72,
-          background: `radial-gradient(circle at 85% 0%, rgba(239,106,77,0.30), ${C.ground} 60%)`,
+          background: `radial-gradient(circle at 85% 0%, ${C.coralGlow}, ${C.ground} 60%)`,
           color: C.ink,
         }}
       >

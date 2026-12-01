@@ -7,12 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { pct, type SubnetSummary } from "@/lib/summary";
+import { pct } from "@/lib/summary";
+import type { SubnetListItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export interface SubnetRow extends SubnetSummary {
-  commitReveal: boolean;
-}
+export type SubnetRow = SubnetListItem;
 
 const filters = [
   { id: "all", label: "All", test: (_r: SubnetRow) => true },
@@ -72,6 +71,7 @@ export function SubnetTable({ rows }: { rows: SubnetRow[] }) {
         </Card>
       ) : (
         <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-gold/30 text-xs text-muted-foreground">
               <tr>
@@ -118,6 +118,7 @@ export function SubnetTable({ rows }: { rows: SubnetRow[] }) {
               ))}
             </tbody>
           </table>
+          </div>
         </Card>
       )}
 

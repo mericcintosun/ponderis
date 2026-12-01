@@ -18,7 +18,7 @@ const body = Instrument_Sans({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Ponderis: price a collusion before it happens", template: "%s · Ponderis" },
+  title: { default: "Ponderis: price a collusion before it happens", template: "%s | Ponderis" },
   description:
     "Ponderis replays Yuma Consensus on a Bittensor subnet's live weights in your browser, scores the engine against the chain, and tells you how much validator stake it takes to push one miner into the top ranks.",
 };
