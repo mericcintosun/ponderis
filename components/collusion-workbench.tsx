@@ -16,7 +16,17 @@ import { cachedSnapshot, saveRun, saveSnapshot } from "@/lib/store";
 import type { SavedRunSource, Snapshot } from "@/lib/types";
 import { loadLiveSnapshot } from "@/lib/subtensor";
 import { blockLabel, pct, toInput } from "@/lib/summary";
-import { compareToChain, kappaSweep, priceCollusion, runEpoch } from "@/lib/yuma";
+import {
+  compareToChain,
+  kappaSweep,
+  priceCollusion,
+  runEpoch,
+  type CollusionResult,
+  type EpochInput,
+  type EpochParams,
+} from "@/lib/yuma";
+import type { SweepRow, WorkerReply, WorkerRequest } from "@/lib/yuma.worker";
+import { PriceGauge } from "@/components/price-gauge";
 import { cn } from "@/lib/utils";
 
 /** How long the workbench waits for the static recorded snapshot file. */
@@ -135,6 +145,145 @@ function scenarioUrl(
 
 type Status = { kind: "idle" } | { kind: "loading"; step: string; n: number } | { kind: "error"; message: string };
 
+/** One scenario to price: the snapshot's engine input, the slider values, the target and the goal. */
+type PriceRequest = { input: EpochInput; params: EpochParams; target: number; topN: number };
+
+/** What a price or sweep on screen was computed for, so it is never shown for another scenario. */
+type Scenario = { input: EpochInput; kappa: number; bondsPenalty: number; topN: number; target: number };
+
+const scenarioOf = (r: PriceRequest): Scenario => ({
+  input: r.input,
+  kappa: r.params.kappa,
+  bondsPenalty: r.params.bondsPenalty,
+  topN: r.topN,
+  target: r.target,
+});
+
+/** The staircase ignores the current kappa (it sweeps its own), so it matches on everything else. */
+const sweepMatches = (s: Scenario, r: PriceRequest) =>
+  s.input === r.input && s.target === r.target && s.topN === r.topN && s.bondsPenalty === r.params.bondsPenalty;
+
+/**
+ * Prices the scenario in a Web Worker (lib/yuma.worker.ts) so dragging a slider never blocks
+ * the page. The newest request wins: a reply for an older request id is dropped, the same
+ * pattern as loadId. Without Worker support, or after the worker reports an error, the same
+ * priceCollusion and kappaSweep calls run on the main thread, as they did before the worker.
+ */
+function useEnginePricing(request: PriceRequest | null) {
+  const [priced, setPriced] = useState<(Scenario & { id: number; price: CollusionResult }) | null>(null);
+  const [swept, setSwept] = useState<(Scenario & { sweep: SweepRow[] }) | null>(null);
+  const [wantId, setWantId] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const worker = useRef<Worker | null>(null);
+  const sentInput = useRef<EpochInput | null>(null);
+  const mainOnly = useRef(false);
+  const reqId = useRef(0);
+  const latest = useRef<PriceRequest | null>(null);
+
+  // Main-thread fallback: the pre-worker behavior, unchanged.
+  const runOnMain = useCallback((id: number, r: PriceRequest) => {
+    try {
+      const price = priceCollusion(r.input, r.params, r.target, r.topN);
+      const sweep = kappaSweep(r.input, r.params, r.target, r.topN, KAPPAS);
+      if (id !== reqId.current) return;
+      setPriced({ ...scenarioOf(r), id, price });
+      setSwept({ ...scenarioOf(r), sweep });
+      setFailed(false);
+    } catch {
+      if (id === reqId.current) setFailed(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof Worker === "undefined") {
+      mainOnly.current = true;
+      return;
+    }
+    let w: Worker;
+    try {
+      w = new Worker(new URL("../lib/yuma.worker.ts", import.meta.url), { type: "module" });
+    } catch {
+      mainOnly.current = true;
+      return;
+    }
+    const giveUp = () => {
+      if (worker.current !== w) return;
+      mainOnly.current = true;
+      worker.current = null;
+      w.terminate();
+      const r = latest.current;
+      if (r) runOnMain(reqId.current, r);
+    };
+    w.onmessage = (e: MessageEvent<WorkerReply>) => {
+      const reply = e.data;
+      if (reply.kind === "error") {
+        giveUp();
+        return;
+      }
+      if (reply.kind === "loaded") return;
+      const r = latest.current;
+      if (!r || reply.id !== reqId.current) return;
+      if (reply.kind === "price") {
+        setPriced({ ...scenarioOf(r), id: reply.id, price: reply.price });
+        setFailed(false);
+        if (reply.sweep) setSwept({ ...scenarioOf(r), sweep: reply.sweep });
+      } else {
+        setSwept({ ...scenarioOf(r), sweep: reply.sweep });
+      }
+    };
+    w.onerror = (ev) => {
+      ev.preventDefault();
+      giveUp();
+    };
+    worker.current = w;
+    sentInput.current = null;
+    return () => {
+      w.terminate();
+      if (worker.current === w) worker.current = null;
+      sentInput.current = null;
+    };
+  }, [runOnMain]);
+
+  useEffect(() => {
+    latest.current = request;
+    if (!request) return;
+    const id = ++reqId.current;
+    setWantId(id);
+    const w = worker.current;
+    if (!w || mainOnly.current) {
+      runOnMain(id, request);
+      return;
+    }
+    const send = (m: WorkerRequest) => w.postMessage(m);
+    // The snapshot goes over once; every later request only carries the slider values.
+    if (sentInput.current !== request.input) {
+      send({ type: "load", id, input: request.input });
+      sentInput.current = request.input;
+    }
+    send({ type: "price", id, params: request.params, target: request.target, topN: request.topN, kappas: KAPPAS });
+  }, [request, runOnMain]);
+
+  // After a failure, price the newest scenario again on the main thread.
+  const retry = useCallback(() => {
+    const r = latest.current;
+    if (!r) return;
+    const id = ++reqId.current;
+    setWantId(id);
+    setFailed(false);
+    runOnMain(id, r);
+  }, [runOnMain]);
+
+  const sweep = swept && request && sweepMatches(swept, request) ? swept.sweep : null;
+  return {
+    priced,
+    sweep,
+    failed,
+    retry,
+    pricePending: request !== null && !failed && priced?.id !== wantId,
+    sweepPending: request !== null && !failed && sweep === null,
+  };
+}
+
 export function CollusionWorkbench({
   netuid,
   initial,
@@ -248,31 +397,36 @@ export function CollusionWorkbench({
   const dBp = useDeferredValue(bp);
   const dTop = useDeferredValue(topN);
 
+  // The engine input depends on the snapshot only, so picking another target does not
+  // rebuild it (and the worker does not get the snapshot again).
+  const engineInput = useMemo(() => (snap ? toInput(snap) : null), [snap]);
+
   const model = useMemo(() => {
-    if (!snap) return null;
-    const input = toInput(snap);
+    if (!snap || !engineInput) return null;
+    const input = engineInput;
     const miners = minerUids(snap);
     const chainEpoch = runEpoch(input, snap.params);
     const accuracy = compareToChain(chainEpoch.incentive, snap.chainIncentive, miners);
     // A target from the URL or an earlier snapshot only counts if it is a miner here.
     const tgt = target !== null && miners.includes(target) ? target : defaultTarget(snap);
     return { input, miners, chainEpoch, accuracy, tgt };
-  }, [snap, target]);
+  }, [snap, engineInput, target]);
 
   const params = useMemo(
     () => (snap ? { ...snap.params, kappa: dKappa, bondsPenalty: dBp } : null),
     [snap, dKappa, dBp]
   );
 
-  const price = useMemo(() => {
-    if (!model || !params || !armed) return null;
-    return priceCollusion(model.input, params, model.tgt, dTop);
-  }, [model, params, armed, dTop]);
-
-  const sweep = useMemo(() => {
-    if (!model || !params || !armed) return null;
-    return kappaSweep(model.input, params, model.tgt, dTop, KAPPAS);
-  }, [model, params, armed, dTop]);
+  const request = useMemo<PriceRequest | null>(
+    () => (model && params && armed ? { input: model.input, params, target: model.tgt, topN: dTop } : null),
+    [model, params, armed, dTop]
+  );
+  const engine = useEnginePricing(request);
+  // The last price stays on screen while a newer one is computed; it names its own kappa,
+  // bonds penalty and target, so the text never mixes two scenarios.
+  const priced = armed ? engine.priced : null;
+  const price = priced?.price ?? null;
+  const sweep = engine.sweep;
 
   const isLive = snap?.source === "live";
   // A page opened with live=1 keeps asking for a live read on reload, even while a sample shows.
@@ -301,8 +455,13 @@ export function CollusionWorkbench({
     try {
       // Reuse the price on screen when it matches the sliders; otherwise price this exact scenario.
       const p =
-        price && dKappa === kappa && dBp === bp && dTop === topN
-          ? price
+        priced &&
+        priced.input === model.input &&
+        priced.kappa === kappa &&
+        priced.bondsPenalty === bp &&
+        priced.topN === topN &&
+        priced.target === model.tgt
+          ? priced.price
           : priceCollusion(model.input, { ...snap.params, kappa, bondsPenalty: bp }, model.tgt, topN);
       saveRun({
         netuid,
@@ -366,7 +525,11 @@ export function CollusionWorkbench({
             </Badge>
           ) : null}
           {snap ? <span>Block {blockLabel(snap.block)}</span> : null}
-          {snap?.endpoint ? <span className="truncate">via {snap.endpoint}</span> : null}
+          {snap?.endpoint ? (
+            <span className="min-w-0 max-w-full truncate" title={snap.endpoint}>
+              via {snap.endpoint}
+            </span>
+          ) : null}
         </div>
         <div className="space-y-0.5 text-sm text-muted-foreground">
           {snap ? (
@@ -481,31 +644,47 @@ export function CollusionWorkbench({
         <Card aria-live="polite">
           <CardHeader>
             <span className="text-xs uppercase tracking-[0.18em] text-gold">Collusion price</span>
-            {!price ? (
+            {engine.failed ? (
+              <ErrorState
+                title="Pricing failed"
+                message="The engine could not price this scenario. Move a slider to try again."
+                onRetry={engine.retry}
+              />
+            ) : !armed ? (
               <h2 className="text-3xl leading-snug">
                 Press the button to search coalitions for UID {tgt}. The engine runs the epoch in this tab.
               </h2>
+            ) : !price ? (
+              <h2 className="text-3xl leading-snug">Searching coalitions for UID {tgt}.</h2>
             ) : price.coalition.length === 0 ? (
               <h2 className="text-3xl leading-snug">
                 {price.feasible
-                  ? `UID ${tgt} is already inside the top ${price.topN}.`
-                  : `No coalition of active validators lifts UID ${tgt} into the top ${price.topN}.`}
+                  ? `UID ${price.targetUid} is already inside the top ${price.topN}.`
+                  : `No coalition of active validators lifts UID ${price.targetUid} into the top ${price.topN}.`}
               </h2>
             ) : (
               <h2 className="text-3xl leading-snug md:text-4xl">
                 {price.coalition.length} validator{price.coalition.length === 1 ? "" : "s"} with{" "}
-                <em className="text-primary">{pct(price.shareOfTotal)}</em> of stake move UID {tgt} from rank{" "}
-                {price.baseRank} to rank {price.newRank}.
+                <em className="text-primary">{pct(price.shareOfTotal)}</em> of stake move UID {price.targetUid}{" "}
+                {price.baseIncentive <= 0 ? "from zero incentive" : `from rank ${price.baseRank}`} to rank {price.newRank}.
               </h2>
             )}
+            {!engine.failed && price && price.coalition.length > 0 && priced ? (
+              <PriceGauge share={price.shareOfTotal} coalitionSize={price.coalition.length} kappa={priced.kappa} />
+            ) : null}
+            {!engine.failed && engine.pricePending ? (
+              <p className="text-sm text-muted-foreground" role="status">
+                Repricing in a background thread
+              </p>
+            ) : null}
           </CardHeader>
-          {price && price.coalition.length > 0 ? (
+          {!engine.failed && price && priced && price.coalition.length > 0 ? (
             <CardContent className="space-y-4 text-sm">
               <p className="max-w-[68ch] leading-relaxed text-muted-foreground">
-                The coalition holds {pct(price.shareOfActive)} of active stake against kappa {dKappa.toFixed(2)} and
+                The coalition holds {pct(price.shareOfActive)} of active stake against kappa {priced.kappa.toFixed(2)} and
                 diverts {pct(price.divertedWeight)} of its weight to the target. Its dividend share goes from{" "}
                 {pct(price.coalitionDividendsBefore)} to {pct(price.coalitionDividendsAfter)} at bonds penalty{" "}
-                {dBp.toFixed(2)}. {price.epochsRun} epochs simulated.
+                {priced.bondsPenalty.toFixed(2)}. {price.epochsRun} epochs simulated.
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {price.coalition.map((u) => (
@@ -516,7 +695,14 @@ export function CollusionWorkbench({
               </div>
             </CardContent>
           ) : null}
-          {sweep ? (
+          {!engine.failed && armed && !sweep && engine.sweepPending ? (
+            <CardContent>
+              <p className="text-sm text-muted-foreground" role="status">
+                Computing the kappa staircase (11 prices) in a background thread.
+              </p>
+            </CardContent>
+          ) : null}
+          {!engine.failed && sweep ? (
             <CardContent>
               <figure>
                 <figcaption className="mb-2 text-sm text-muted-foreground">

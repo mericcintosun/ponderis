@@ -67,7 +67,7 @@ export default async function ActivityPage() {
                     </Link>
                     <p className="max-w-[68ch] leading-relaxed text-muted-foreground">
                       {s.price.coalition.length > 0
-                        ? `${s.price.coalition.length} validators holding ${pct(s.price.shareOfTotal)} of stake lift UID ${s.target} from rank ${s.price.baseRank} to ${s.price.newRank}.`
+                        ? `${s.price.coalition.length} validators holding ${pct(s.price.shareOfTotal)} of stake lift UID ${s.target} ${s.price.baseIncentive > 0 ? `from rank ${s.price.baseRank}` : "from zero incentive"} to rank ${s.price.newRank}.`
                         : `No coalition lifts UID ${s.target} into the top ${r.topN}.`}{" "}
                       {r.note}
                     </p>

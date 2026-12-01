@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { readSnapshotWithRetry } from "../lib/chain/read-snapshot";
-import { PROOF_NETUIDS } from "../lib/config";
+import { DEMO_NETUID, PROOF_NETUIDS } from "../lib/config";
 import { ChainReadError, HINTS, toFailure } from "../lib/errors";
 import { netuidParamSchema, snapshotSchema } from "../lib/schemas";
 import { pct, summarize } from "../lib/summary";
@@ -152,12 +152,17 @@ function demoNetuidBlock(scanned: ScanRow[]): { body: string; summary: string } 
   if (pick) {
     const p50 = pick.at50.price;
     const p60 = pick.at60.price;
+    // A target with zero engine incentive ties with every non-earner, so its rank is not a real place.
+    const from = p50.baseIncentive > 0 ? `from rank ${p50.baseRank}` : "from zero incentive";
     const body = [
       `Demo netuid: **SN ${pick.netuid}** (block #${pick.block.toLocaleString("en-US")}, Spearman ${pick.spearman.toFixed(3)}).`,
       "",
-      `Target UID ${pick.at50.target}, goal top ${pick.at50.topN}. At kappa 0.50, ${p50.coalition.length} validator${p50.coalition.length === 1 ? "" : "s"} with ${pct(p50.shareOfTotal)} of stake move it from rank ${p50.baseRank} to rank ${p50.newRank}. At kappa 0.60 it takes ${p60.coalition.length} validator${p60.coalition.length === 1 ? "" : "s"} with ${pct(p60.shareOfTotal)}.`,
+      `Target UID ${pick.at50.target}, goal top ${pick.at50.topN}. At kappa 0.50, ${p50.coalition.length} validator${p50.coalition.length === 1 ? "" : "s"} with ${pct(p50.shareOfTotal)} of stake move it ${from} to rank ${p50.newRank}. At kappa 0.60 it takes ${p60.coalition.length} validator${p60.coalition.length === 1 ? "" : "s"} with ${pct(p60.shareOfTotal)}.`,
       "",
       `Open \`/subnets/${pick.netuid}?live=1&k=0.50&target=${pick.at50.target}&top=${pick.at50.topN}\` and drag kappa to 0.60.`,
+      ...(pick.netuid !== DEMO_NETUID
+        ? ["", `Rail CTA still points at SN ${DEMO_NETUID}; update DEMO_NETUID in lib/config.ts.`]
+        : []),
     ].join("\n");
     return { body, summary: `demo-netuid: SN ${pick.netuid}` };
   }

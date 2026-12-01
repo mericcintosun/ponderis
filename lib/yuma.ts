@@ -172,6 +172,8 @@ export interface CollusionResult {
   targetUid: number;
   topN: number;
   baseRank: number;
+  /** Reporting only: the target's engine incentive before any collusion. 0 means it ties with every non-earner. */
+  baseIncentive: number;
   newRank: number;
   coalition: number[];
   /** Coalition stake as a share of ALL validator stake (idle included). */
@@ -234,6 +236,7 @@ export function priceCollusion(
     targetUid,
     topN,
     baseRank,
+    baseIncentive: base.incentive[targetUid],
     newRank: baseRank,
     coalition: [],
     shareOfTotal: 0,
@@ -268,6 +271,7 @@ export function priceCollusion(
       targetUid,
       topN,
       baseRank,
+      baseIncentive: base.incentive[targetUid],
       newRank: rankOf(best.incentive, targetUid),
       coalition,
       shareOfTotal: totalPermitStake > 0 ? sumAt(input.stake, coalition) / totalPermitStake : 0,

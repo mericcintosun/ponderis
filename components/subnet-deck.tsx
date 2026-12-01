@@ -175,8 +175,8 @@ export function SubnetDeck({ items }: { items: SubnetSummary[] }) {
             {p.feasible && p.coalition.length > 0 ? (
               <>
                 {p.coalition.length} validator{p.coalition.length === 1 ? "" : "s"} holding{" "}
-                <em className="text-primary">{pct(p.shareOfTotal)}</em> of stake can lift UID {p.targetUid} from rank{" "}
-                {p.baseRank} to rank {p.newRank}.
+                <em className="text-primary">{pct(p.shareOfTotal)}</em> of stake can lift UID {p.targetUid}{" "}
+                {p.baseIncentive > 0 ? `from rank ${p.baseRank}` : "from zero incentive"} to rank {p.newRank}.
               </>
             ) : p.feasible ? (
               <>UID {p.targetUid} already sits inside the top {p.topN}.</>
