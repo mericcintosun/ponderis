@@ -18,12 +18,11 @@ export default async function SubnetsPage() {
             into the top 5. Any other netuid can be read live from finney at the bottom.
           </p>
         </div>
-        <SceneSlot
-          n={2}
+        <SceneSlot n={2}
           alt="A row of terracotta pots on a glasshouse shelf, each with a small brass tag, one pot tilted by a coral thread"
           width={640}
           height={480}
-          className="hidden rounded-lg border border-border md:block"
+          className="hidden rounded-md border border-border md:block"
         />
       </header>
       <SubnetTable rows={rows} />

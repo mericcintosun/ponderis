@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ErrorState } from "@/components/error-state";
+import { Button } from "@/components/ui/button";
 
 // Never render error.message: it can carry server internals. The digest is enough for logs.
 export default function Error({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -12,9 +13,9 @@ export default function Error({ reset }: { error: Error & { digest?: string }; r
         message="This page failed to render. The bench data is unchanged. Try again, or go back to the overview."
         onRetry={reset}
       />
-      <Link href="/" className="text-sm text-gold underline decoration-gold/40 underline-offset-4 hover:decoration-gold">
-        Back to the bench
-      </Link>
+      <Button asChild variant="link" className="text-sm">
+        <Link href="/">Back to the bench</Link>
+      </Button>
     </div>
   );
 }
