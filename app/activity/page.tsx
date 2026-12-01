@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
+import { SavedRuns } from "@/components/saved-runs";
 import { SceneSlot } from "@/components/scene-slot";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,9 +22,9 @@ export default async function ActivityPage() {
         <div className="space-y-3">
           <h1 className="text-4xl md:text-5xl">Activity</h1>
           <p className="max-w-[68ch] leading-relaxed text-muted-foreground">
-            Every saved run, newest first. Each result below is recomputed by the engine on this page load from the
-            run&apos;s scenario, so a changed engine shows up here as a changed price. Open a run to replay it with the
-            same sliders.
+            Runs you saved with Share link sit at the top and stay in this browser only. Below them, the seeded runs
+            are recomputed by the engine on this page load from each run&apos;s scenario, so a changed engine shows up
+            here as a changed price. Open a run to replay it with the same sliders.
           </p>
         </div>
         <SceneSlot
@@ -34,8 +36,16 @@ export default async function ActivityPage() {
         />
       </header>
 
+      <SavedRuns />
+
+      <h2 className="text-3xl">Seeded runs</h2>
       {entries.length === 0 ? (
-        <Card className="p-6 text-sm text-muted-foreground">No runs saved yet. Price a collusion and share it to start the log.</Card>
+        <EmptyState
+          title="No seeded runs"
+          body="Price a collusion and share it to start the log."
+          href="/subnets"
+          cta="Open the subnet list"
+        />
       ) : (
         <ol className="ponderis-rise-group relative space-y-4 border-l border-gold/40 pl-6">
           {entries.map(({ r, s }) => (

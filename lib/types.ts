@@ -61,6 +61,27 @@ export interface RunRecord {
   note: string;
 }
 
+/** Where a saved run's snapshot came from. "recorded" is a live read recorded by npm run proof. */
+export type SavedRunSource = "live" | "recorded" | "sample";
+
+/** A run saved in this browser from the workbench Share button. Lives in browser storage only (lib/store.ts). */
+export interface SavedRun {
+  /** runKey(...) of this run; the dedupe key. */
+  key: string;
+  netuid: number;
+  block: number;
+  source: SavedRunSource;
+  kappa: number;
+  bondsPenalty: number;
+  topN: number;
+  target: number;
+  shareOfTotal: number;
+  coalitionSize: number;
+  newRank: number;
+  /** ISO timestamp of the last save. */
+  savedAt: string;
+}
+
 /** Everything a card or row needs, computed by the engine from one snapshot. */
 export interface SubnetSummary {
   netuid: number;
