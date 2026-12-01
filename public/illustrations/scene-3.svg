@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
+  <defs>
+    <radialGradient id="g3" cx="0.2" cy="0.1" r="0.8">
+      <stop offset="0" stop-color="#ef6a4d" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#0e1a12" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="480" fill="#0e1a12"/>
+  <rect width="640" height="480" fill="url(#g3)"/>
+  <path d="M60 110 L320 140 L580 110 L590 390 L320 420 L50 390 Z" fill="#142418" stroke="#2c4633" stroke-width="3"/>
+  <path d="M320 140 V420" stroke="#2c4633" stroke-width="3"/>
+  <g stroke="#d9a441" stroke-opacity="0.55" stroke-width="1.5">
+    <path d="M90 190 L290 205 M90 260 L290 275 M90 330 L290 345"/>
+    <path d="M350 205 L550 190 M350 275 L550 260 M350 345 L550 330"/>
+  </g>
+  <g fill="#69a56f">
+    <path d="M110 180 C130 150 170 150 190 172 C170 190 130 195 110 180 Z"/>
+    <path d="M370 196 C392 168 430 170 446 188 C428 206 390 210 370 196 Z"/>
+  </g>
+  <path d="M110 250 C130 220 170 220 190 242 C170 260 130 265 110 250 Z" fill="#d9a441"/>
+  <path d="M370 266 C392 238 430 240 446 258 C428 276 390 280 370 266 Z" fill="#ef6a4d"/>
+  <path d="M110 320 C130 290 170 290 190 312 C170 330 130 335 110 320 Z" fill="#69a56f" fill-opacity="0.7"/>
+  <g stroke="#0e1a12" stroke-width="1.5" fill="none">
+    <path d="M112 180 L188 172 M112 250 L188 242 M112 320 L188 312 M372 196 L444 188 M372 266 L444 258"/>
+  </g>
+  <g fill="#ecf2e8" fill-opacity="0.55">
+    <rect x="210" y="175" width="60" height="6" rx="3"/>
+    <rect x="210" y="245" width="48" height="6" rx="3"/>
+    <rect x="210" y="315" width="56" height="6" rx="3"/>
+    <rect x="466" y="185" width="56" height="6" rx="3"/>
+    <rect x="466" y="255" width="64" height="6" rx="3"/>
+  </g>
+  <path d="M560 70 L600 30" stroke="#d9a441" stroke-width="5" stroke-linecap="round"/>
+  <path d="M556 76 L548 92 L564 84 Z" fill="#ecf2e8"/>
+  <path d="M0 440 C160 420 320 470 480 440 C560 425 610 432 640 440" stroke="#d9a441" stroke-opacity="0.45" stroke-width="1.5" fill="none"/>
+</svg>

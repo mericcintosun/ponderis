@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720" width="960" height="720">
+  <defs>
+    <radialGradient id="glow" cx="0.72" cy="0.18" r="0.7">
+      <stop offset="0" stop-color="#ef6a4d" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#0e1a12" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lamp" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#d9a441" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#d9a441" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="720" fill="#0e1a12"/>
+  <rect width="960" height="720" fill="url(#glow)"/>
+  <g fill="none" stroke="#2c4633" stroke-width="3">
+    <path d="M80 720 V300 C80 120 280 40 480 40 C680 40 880 120 880 300 V720"/>
+    <path d="M480 40 V720 M280 70 V720 M680 70 V720"/>
+    <path d="M80 300 H880 M80 470 H880"/>
+  </g>
+  <path d="M0 560 C140 520 260 600 420 560 C580 520 720 590 960 548 V720 H0 Z" fill="#142418"/>
+  <rect x="120" y="560" width="720" height="22" rx="6" fill="#1c3122" stroke="#d9a441" stroke-opacity="0.5"/>
+  <g stroke="#d9a441" stroke-width="2" fill="none">
+    <path d="M250 150 V230 M480 120 V250 M690 150 V215"/>
+  </g>
+  <circle cx="250" cy="275" r="90" fill="url(#lamp)"/>
+  <circle cx="480" cy="300" r="120" fill="url(#lamp)"/>
+  <circle cx="690" cy="250" r="70" fill="url(#lamp)"/>
+  <path d="M220 230 H280 L270 310 H230 Z" fill="#1c3122" stroke="#d9a441" stroke-width="3"/>
+  <path d="M440 250 H520 L506 350 H454 Z" fill="#1c3122" stroke="#d9a441" stroke-width="3"/>
+  <path d="M670 215 H710 L703 270 H677 Z" fill="#1c3122" stroke="#d9a441" stroke-width="3"/>
+  <ellipse cx="250" cy="272" rx="12" ry="20" fill="#ef6a4d"/>
+  <ellipse cx="480" cy="302" rx="16" ry="26" fill="#ef6a4d"/>
+  <ellipse cx="690" cy="244" rx="8" ry="13" fill="#ef6a4d"/>
+  <g stroke="#ef6a4d" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="4 8">
+    <path d="M250 310 L470 520 M480 350 L480 500 M690 270 L500 515"/>
+  </g>
+  <path d="M440 560 H520 L510 510 H450 Z" fill="#ef6a4d" fill-opacity="0.85"/>
+  <path d="M480 510 C480 470 470 450 460 440 M480 490 C500 470 520 468 530 470" stroke="#69a56f" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M460 440 C430 440 425 420 440 410 C455 410 465 425 460 440 Z" fill="#69a56f"/>
+  <path d="M530 470 C555 460 560 440 545 432 C530 436 522 455 530 470 Z" fill="#69a56f"/>
+  <g stroke="#d9a441" stroke-width="4" stroke-linecap="round" fill="none">
+    <path d="M700 560 V470 M650 438 L760 410"/>
+  </g>
+  <path d="M640 438 L620 480 M640 438 L670 480 M760 410 L740 440 M760 410 L780 440" stroke="#ecf2e8" stroke-opacity="0.6" stroke-width="1.5"/>
+  <path d="M615 480 C625 505 665 505 675 480 Z" fill="#ef6a4d"/>
+  <path d="M735 440 C745 460 775 460 785 440 Z" fill="#ecf2e8"/>
+  <path d="M0 620 C200 600 300 660 520 630 C700 606 820 650 960 630" stroke="#d9a441" stroke-opacity="0.45" stroke-width="1.5" fill="none"/>
+</svg>
