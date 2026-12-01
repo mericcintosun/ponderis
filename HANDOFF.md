@@ -1,5 +1,64 @@
 # HANDOFF: Ponderis
 
+## Phase 7: second jury fixes and freeze
+
+**Goal:** apply the second judge panel's ranks 1 to 4 (rank 5 is the farm's), then freeze the code. The first number on `/` is now the recorded SN 27 live read.
+
+**Status per slice:**
+- Slice 1 (stale block numbers): done. README Known limits now says "in the accuracy table above"; the mechanism designers step 1 points at the `demo-netuid` block; the 200 JSON example says `9624630`; SUBMISSION.md longer description and DEMO.md step 1 say #9,624,630 (matches `public/snapshots/sn27.json`); `lib/config.ts` comment carries no block number. Grep `9,624,542|9624542|9,624,376` hits HANDOFF.md only.
+- Slice 2 (rank 1): done, not run. README "The solution" item 3 ends with the panel's sentence. SUBMISSION.md short description says "(greedy upper bound)", recounted to 204 characters. New README `## For subnet designers: kappa sweep` after `## For mechanism designers`, with a `kappa-sweep` marker pair seeded "Not run in this build: ...". `scripts/proof.ts`: `ScanRow.snap` (kept for `DEMO_NETUID` only), `SWEEP_KAPPAS`, `kappaSweepBlock` (calls `kappaSweep` from `../lib/yuma` at the demo target and goal), written by `writeBlock(readme, "kappa-sweep", ...)` inside a try/catch, summary logged.
+- Slice 3 (rank 2): done, not built. `app/page.tsx`: with the recorded read, the kicker is a secondary Badge "Recorded live read, block #N", the h1 is "{n} validators with {pct} of stake lift SN 27 UID 255 into rank {r}." (share `text-primary`, tail italic), an ok/warn Badge "Spearman 1.000 vs chain Incentive", and a `variant="link"` "Price a collusion on live SN 27" to `DEMO_PATH`. The bench sentence moved below the body paragraph as "Bench sample: SN n can be taken over with x% of validator stake." with its "Bundled sample, block #N" badge. "Open it live" is gone. Without the recorded read the Phase 6 bench hero renders unchanged. DEMO.md step 1, the first README walk-through bullet and the README `/` route line describe the new order.
+- Slice 4 (rank 3): done, nothing cut. README `### Use it from a script` under Quickstart: curl, the 200 and 503 shapes (moved from "How it uses Bittensor", which keeps a one-line pointer and an anchor `live-route-errors` on the route bullet), the `data` field list copied from `snapshotSchema`, a 9-line Python snippet on the export keys `engineIncentive`, `chainIncentive`, `block`, `accuracy.spearman` (all in `components/collusion-workbench.tsx:502-515`). `### What Ponderis reads from finney`: five bullets (storage, files, endpoint plus archive retry, activity cutoff rule from `lib/chain/read-snapshot.ts:147`, mechanism 0).
+- Slice 5 (rank 4, NEW): done, not run. `accuracySummaryBlock` has a sixth `why` column from `whyCell` (Spearman >= 0.9995 and 0 drifting: "matches chain"; >= 0.9995 with drift: "ranking matches, N UIDs drift in value, see Known limits"; else "suspected: root stake not weighted (tao_weight), see Known limits") and the generated sentence "X of Y subnets match chain ranking exactly (Spearman 1.000); the Z that drift are explained in Known limits." README block re-seeded from the eight current values with the same rule: 6 of 8, the 2 are SN 8 and SN 51.
+- Slice 6 (freeze): done. `.gitignore` has `.env*` and `!.env.example`. `process.env` keys (NEXT_PUBLIC_SUBTENSOR_RPC, ADAPTER_MODE, NEXT_PUBLIC_BRAND_FILES, PROOF_NETUIDS, all in `lib/config.ts`) are all in `.env.example`; `next.config.ts` has no `process.env.X` read. Secret grep: no hits outside HANDOFF prose. No video, ADD_VIDEO_URL or pending line in README.md or SUBMISSION.md. SUBMISSION.md section 6 lists the new README sections.
+
+**Decisions:**
+- Kicker says "Recorded live read", not "Live finney": the number comes from a file recorded by `npm run proof`.
+- The h1 CTA is a link variant, not a filled button: IDENTITY L6 allows one primary CTA and it is in the rail.
+- The link text hardcodes "SN 27" because `DEMO_PATH` hardcodes it too (`lib/config.ts:40`).
+- "suspected:" prefixes the root stake cause: the cause is not measured, only the Spearman is.
+- The sweep uses the chain's own bonds penalty (`snap.params`) and the demo target from `summarize(snap, { kappa: 0.5 })`, the same as the `demo-netuid` block.
+- The Python snippet's L1 is raw over all UIDs; the README says it can differ from the app's miner-only L1.
+- No new dependency, route, env variable, schema change or `lib/yuma.ts` change (ask-first answered no).
+
+**Failed attempts:** none.
+
+**Files changed:** README.md, SUBMISSION.md, DEMO.md, lib/config.ts, scripts/proof.ts, app/page.tsx, HANDOFF.md, .farm-commits.json.
+
+**Commands run:** none.
+
+**Unverified (runner):** `npm run build` (the fragment branches in `app/page.tsx`, `kappaSweepBlock` types), `npm test` 30 of 30, `npm run proof` filling `kappa-sweep`, the why column and `demo-accuracy`, the redeployed `/` and its link.
+
+**Open questions:** root stake times `TaoWeight`, Yuma 3, liquid alpha, CSP and rate limiting: unchanged, out of scope after the freeze.
+
+**Next best step:** runner build, test and proof, then one commit per `.farm-commits.json` entry, closing commit `faz-7: ...`, tag `v0.1-hackathon`, redeploy and open `/`.
+
+**Round-2 fix ledger:**
+- applied: rank 1 (README.md "The solution" item 3 and `## For subnet designers: kappa sweep`, SUBMISSION.md section 2, scripts/proof.ts); rank 2 (app/page.tsx, DEMO.md, README.md); rank 3 (README.md `### Use it from a script`, `### What Ponderis reads from finney`); rank 4 (scripts/proof.ts `whyCell` and match sentence, README.md `accuracy-summary`); the stale block finding (README.md, SUBMISSION.md, DEMO.md, lib/config.ts).
+- declined: the "Live finney, block #..." wording (the hero number is a recording, so it says "Recorded live read"); the filled primary button (IDENTITY L6, single rail CTA); the SN 56 sweep (SN 56 is a bench sample and would mix sample and live in one table); the unhedged root stake cause (written as "suspected:").
+- could-not-verify: greedy against the exhaustive minimum (stated as an upper bound, no exhaustive search exists); live RPC under load; Checkpoint submissions; track weighting.
+- rebutted with file evidence: Recharts and lz-string are not in `package.json`, and the README stack line names neither. If a stack line lists them, it is in the farm's submission pack: flag it there.
+- handled by the farm: rank 5, deck slide 7, quoted verbatim as given to this phase: "Rank 5 (deck): handled by the farm. You get no task for it."
+- left to the builder: the demo video and the README screenshot.
+
+**Judges' couldNotVerify and strongestObjection, one line each:**
+- Product judge, "demo numbers on different blocks": every prose mention now says #9,624,630, the same block as `public/snapshots/sn27.json` and the `demo-accuracy` block (SUBMISSION.md:17, :36).
+- Technical judge, greedy optimality: stated as an upper bound in README "The solution" item 3, "For mechanism designers" and SUBMISSION.md section 2; no exhaustive search (`lib/yuma.ts:211-217`).
+- Technical judge, script use: curl, `data` fields and a Python check under README `### Use it from a script`.
+- Accuracy objection, low Spearman rows: the `why` column and the "6 of 8" sentence come from `scripts/proof.ts` `whyCell`, and the cause is marked "suspected".
+- Landing objection, sample first: `app/page.tsx` now leads with the recorded live read and its Spearman badge.
+
+**Phase 6 verdicts:**
+- rank 1 mechanism designers: re-done (greedy sentence in "The solution" item 3, kappa sweep section).
+- rank 2 proof table: held (plus the why column).
+- rank 4 limits and curl: re-done (curl moved under Quickstart).
+- rank 5 landing: re-done (recorded live read first).
+- rank 6 README top: held.
+
+Code frozen after this phase.
+
+---
+
 ## Phase 6: first jury fixes
 
 **Goal:** apply the first judge panel's fix list and nothing else. On `/`, the headline number carries a "Bundled sample, block #N" badge, and one line under it gives the recorded SN 27 live read with a link into DEMO step 5.
