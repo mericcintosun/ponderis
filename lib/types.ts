@@ -2,7 +2,10 @@
 // speak these shapes. Engine types are re-exported from lib/yuma.ts so callers have
 // one import path.
 
+import type { ErrorCode } from "./errors";
 import type { CollusionResult, EpochParams } from "./yuma";
+
+export type { ErrorCode } from "./errors";
 
 export type { Accuracy, CollusionResult, EpochParams } from "./yuma";
 
@@ -84,4 +87,9 @@ export type RunEntry = { run: RunRecord; summary: SubnetSummary };
 /** The one response shape every API route returns. */
 export type ApiResult<T> =
   | { ok: true; data: T; source: "sample" | "live"; block: number | null }
-  | { ok: false; error: string };
+  | { ok: false; error: ErrorCode; hint: string };
+
+/** What the adapter's live read returns: a server-read snapshot or a typed failure. */
+export type LiveRead =
+  | { ok: true; snapshot: Snapshot; via: "server" }
+  | { ok: false; error: ErrorCode; hint: string };
