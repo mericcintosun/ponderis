@@ -1,5 +1,75 @@
 # HANDOFF: Ponderis
 
+## Phase 4: spring price gauge in a worker, honest wow on SN 27, responsive shell, security pass
+
+**Goal:** On `/subnets/27?live=1&k=0.50&target=255&top=5`, dragging kappa from 0.50 to 0.60 springs the price gauge from 47.9% to 67.1% while the engine runs off the main thread. The rail CTA opens that scenario, the shell meets 44 px touch targets, and the read-only security notes are written.
+
+**Bounty integrations:** none built. Every `targetTracks` row is `kind: "main-placement"` with `entryMode: "automatic"`, so the sponsor-bounty anatomy, the seat rule and the 4 h bounty cap do not apply, and no `requiredTech` product is installed.
+
+**Status:**
+- A1 (engine in a Web Worker): done, not built. `lib/yuma.worker.ts` (new), `useEnginePricing` in `components/collusion-workbench.tsx` with `new Worker(new URL("../lib/yuma.worker.ts", import.meta.url), { type: "module" })`, terminated on unmount, request-id ref (newest wins), main-thread fallback (`runOnMain`, the old `priceCollusion` plus `kappaSweep` calls) when `typeof Worker === "undefined"`, construction throws, `onerror` fires or the worker posts an error. `baseIncentive` added to `CollusionResult` (the spec says `PriceResult`; the real interface name is `CollusionResult`). "from zero incentive" replaces the tied rank in the workbench, `components/subnet-deck.tsx`, `app/activity/page.tsx` and the `scripts/proof.ts` demo sentence.
+- A2 (spring price gauge, kit interaction 2): done, not built. `components/price-gauge.tsx`, shown in the "Collusion price" card under the `h2` only when the coalition is not empty. DEMO.md now has steps 1 to 8.
+- A3 (demo entry): done. `DEMO_NETUID` and `DEMO_PATH` in `lib/config.ts`; rail CTA and the `/` gold link use `DEMO_PATH`; `scripts/proof.ts` appends the mismatch line when the scanned demo netuid differs; README Web Worker bullet removed.
+- A4 (responsive, footer): done. Button `h-11` below md, Input `h-11 md:h-9`, Slider 44 px hit area with an 8 px clipped track, rail links `min-h-11`, endpoint line `truncate` plus `title`, footer in `<main>`.
+- A5 (meta, landing copy, DELIVERY.md): done.
+- B1 (`sec(web)`): done. `scenarioQuerySchema`, four headers, sweeps clean.
+- B2 (`docs(security)`): done. `SECURITY.md`, README Security link, findings below.
+
+**Decisions:**
+- Worker protocol, slightly wider than the spec's single reply: one priceCollusion on 256 UIDs takes about 450 ms, so the 11-step sweep takes about 5 s. Queuing a full `{ price, sweep }` per drag tick would leave the gauge seconds behind. The worker therefore (1) coalesces price requests so only the newest one waiting is priced, (2) replies `{ kind: "price", id, price, sweep }` at once, with `sweep` taken from a cache or `null`, (3) runs a missing sweep one kappa per task and sends `{ kind: "sweep", id, sweep }` when done, so a newer price request is answered between sweep steps, and (4) caches the sweep by target, goal, bonds penalty and bonds moving average. `kappaSweep` overrides kappa, so its result does not depend on the current kappa, and dragging kappa reprices once instead of 12 times. The math is unchanged: each sweep step is `kappaSweep(input, params, target, topN, [kappa])`.
+- The snapshot goes to the worker once per `engineInput` (now its own memo on `snap`), not on every target change.
+- The price on screen carries its own scenario (input, kappa, bonds penalty, top N, target). While a newer request is pending, the last price stays and the card says "Repricing in a background thread". The explanation line prints the kappa and bonds penalty that price was computed for, not the slider's current value. `share()` reuses that price only when all five match the sliders.
+- The staircase shows only when its cached scenario matches; otherwise "Computing the kappa staircase (11 prices) in a background thread."
+- The gauge's percentage is static text (`pct(share)`); only the bar springs, so no overshoot number is ever printed. The gold tick marks kappa on the same 0 to 100% axis, and the caption says kappa applies to active stake, because the bar is a share of all validator stake.
+- The engine error surface is `ErrorState` "The engine could not price this scenario. Move a slider to try again." with Try again wired to a main-thread retry.
+- The footer link and the `/` demo link go through `Button asChild variant="link"`, which also gives them the 44 px height below md.
+- `scenarioQuerySchema`: bounds already existed in `app/subnets/[netuid]/page.tsx` (`num()` at the old lines 22 to 25), but `top` and `target` accepted non-integers (`top=2.5`) and `bp=` (blank) became 0. The schema adds integer checks and blank handling, and each field falls back to undefined.
+- The README `demo-netuid` block still says "rank 2 to rank 2" until the runner runs `npm run proof`. It is script output and was not edited by hand.
+
+**Responsive audit (wide and interactive elements per demo route, smallest first):**
+- `/activity`: "Clear this browser's runs" (Button sm, now 44 px below md); saved-run links (short text "SN n, UID n", no long ids); seeded run cards (`max-w-[68ch]` text). No fixed widths.
+- `/subnets`: filter buttons (Button sm); search Input; table inside `overflow-x-auto` with `w-full`; jump form Input plus Button. No fixed widths above 360 px.
+- `/`: deck Previous / Next (Button); scene image `w-full max-w-full`; the grid with the fixed `20rem` column applies only at `lg`; new gold link (Button link).
+- `/subnets/[netuid]`: header buttons (Refresh, Share, Export); three sliders; Find button; miner list buttons (sm); endpoint line (`truncate`, `title`); staircase `min-w-[20rem]` (320 px) inside `overflow-x-auto`; bars `min-w-[28rem]` inside `overflow-x-auto`; weight matrix `inline-grid` inside `CardContent className="overflow-x-auto"` in a Card with `overflow-hidden`.
+- Shell: rail links `min-h-11`, brand link `min-h-11`, CTA Button sm (44 px below md, `md:h-10`), footer above the bottom bar (`pb-28` on `<main>`).
+- `app/error.tsx` and `app/not-found.tsx` render inside the layout; neither renders its own `<html>` (only `app/layout.tsx:36` does).
+
+**Security pass:**
+- Contract front skipped: no contracts/ directory; Ponderis only reads finney.
+- Wallet greps over the repo excluding `node_modules`, `.next` and `package-lock.json`, for `eth_requestAccounts`, `personal_sign`, `eth_sign`, `wallet_switchEthereumChain`, `approve(`, `wagmi`, `viem`, `ethers`, `web3Enable`, `signRaw`: zero hits in code. The only hit before this block was written was the prose line in the Phase 3 Decisions ("no wagmi, viem, Stellar or Anchor dependency"); this block now names the strings too.
+- Blockaid: no wallet code exists, so no wallet warning is expected.
+- Sweep of `app components lib` for `http://`, `sk-`, `PRIVATE_KEY`, `[0-9a-f]{64}`, `dangerouslySetInnerHTML`, `console.log`, `target="_blank"`: one `http://`, the SVG namespace `xmlns="http://www.w3.org/2000/svg"` in `app/icon.svg` (not a request; the namespace must be written that way). No secret, key or hash. No `dangerouslySetInnerHTML`. No `console.log`. One `target="_blank"` (`app/layout.tsx` footer) with `rel="noopener noreferrer"`.
+- `NEXT_PUBLIC_` values: `NEXT_PUBLIC_SUBTENSOR_RPC` (a public RPC URL) and `NEXT_PUBLIC_BRAND_FILES` (brand file names). Both are public.
+- Forms: one `<form>` (`components/subnet-table.tsx:149`, netuid jump). It has no `action` or `method`, and `onSubmit` calls `preventDefault()` then `router.push`. Nothing posts.
+
+**Found but not fixed:**
+- Medium: `GET /api/subnets/[netuid]/live` has no per-IP rate limit, so every uncached netuid opens a websocket to finney. `s-maxage=12` softens repeats. Shortest fix: a Vercel firewall rate-limit rule on `/api/subnets/*/live`, or an in-memory token bucket in the route.
+- Low: no Content Security Policy. The polkadot wasm, the `wss:` reads and Next's inline scripts need a tested policy. Shortest path: ship `Content-Security-Policy-Report-Only` first, read the reports, then enforce.
+- Low: recorded snapshot files are 1 to 2 MB each (`public/snapshots/*.json`). Vercel serves them compressed. Shortest fix: have the proof script write a compact typed form (needs care: rounding would change engine output).
+
+**Cuts:** none. Nothing from Part A or Part B was dropped.
+
+**Failed attempts:** none. No command was run, so build, test and runtime errors are still possible.
+
+**Files changed:** lib/yuma.worker.ts (new), lib/yuma.ts (`baseIncentive` only), components/collusion-workbench.tsx, components/price-gauge.tsx (new), components/subnet-deck.tsx, app/activity/page.tsx, scripts/proof.ts, lib/config.ts, components/app-rail.tsx, components/ui/button.tsx, components/ui/input.tsx, components/ui/slider.tsx, app/layout.tsx, app/page.tsx, lib/schemas.ts, app/subnets/[netuid]/page.tsx, tests/schemas.test.ts, next.config.ts, README.md, DEMO.md, DELIVERY.md (new), SECURITY.md (new), HANDOFF.md, .farm-commits.json (new).
+
+**Commands run:** none, the runner runs them. Test commands: `npm test`, `npm run proof`.
+
+**Unverified (needs a command or a browser):**
+- `npm run build`, in particular the worker `new URL(...)` bundling under Next 15 and the zod 4 `preprocess(...).catch(undefined)` output types in `app/subnets/[netuid]/page.tsx`.
+- `npm test` with the new `scenarioQuerySchema` cases.
+- That the gauge overshoots and settles at 67.1% on SN 27 and the tab stays responsive while dragging.
+- In `.farm-commits.json`, commit 1 (worker) touches the workbench, which already imports `components/price-gauge.tsx` from commit 2, so commit 1 does not build on its own; the closing state does.
+
+**Open questions:**
+- Root TAO stake times `TaoWeight`, Yuma 3, liquid alpha: still waiting on approval before any `lib/yuma.ts` math change.
+- CSP: approve the report-only first step?
+- Rate limit on the live route: Vercel firewall rule (no code) or an in-route token bucket?
+
+**Next best step:** Phase 5: kit interaction 3 (pointer tilt or magnetic pull on the rail CTA) and the visual pass.
+
+---
+
 ## Phase 3: demo path on real finney data, with recorded fallbacks
 
 **Goal:** DEMO.md steps 2 to 7 run on live finney data, fall back to a real recorded read labelled with its block, then to the bundled sample, and no step waits more than 5 s for something to show.
