@@ -7,9 +7,35 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getAdapter } from "@/lib/adapter";
-import { blockLabel, pct } from "@/lib/summary";
+import { DEMO_PATH } from "@/lib/config";
+import { snapshotSchema } from "@/lib/schemas";
+import { blockLabel, pct, summarize } from "@/lib/summary";
+import type { SubnetSummary } from "@/lib/types";
+import recorded from "@/public/snapshots/sn27.json";
 
 const words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+
+/**
+ * The SN 27 live read recorded by `npm run proof`, priced at the demo scenario (kappa 0.50,
+ * target UID 255, top 5). Computed once per server process. Null when the file does not
+ * parse or no coalition reaches the goal, and then the overview shows no recorded line.
+ */
+let recordedDemo: SubnetSummary | null | undefined;
+function recordedDemoSummary(): SubnetSummary | null {
+  if (recordedDemo !== undefined) return recordedDemo;
+  const parsed = snapshotSchema.safeParse(recorded);
+  if (!parsed.success) {
+    recordedDemo = null;
+    return null;
+  }
+  try {
+    const s = summarize(parsed.data, { target: 255, topN: 5, params: { kappa: 0.5 } });
+    recordedDemo = s.price.coalition.length > 0 ? s : null;
+  } catch {
+    recordedDemo = null;
+  }
+  return recordedDemo;
+}
 
 export default async function Overview() {
   const adapter = getAdapter();
@@ -19,6 +45,7 @@ export default async function Overview() {
     priced.length > 0 ? priced.reduce((a, b) => (b.price.shareOfTotal < a.price.shareOfTotal ? b : a)) : null;
   const deck = [...summaries].sort((a, b) => a.price.shareOfTotal - b.price.shareOfTotal);
   const recent = runEntries.slice(0, 3);
+  const demo = recordedDemoSummary();
 
   return (
     <div className="space-y-12">
@@ -39,10 +66,27 @@ export default async function Overview() {
               <>No bench subnet can be taken over at its current kappa.</>
             )}
           </h1>
+          {cheapest ? (
+            <div>
+              <Badge variant="secondary">
+                {cheapest.source === "live" ? "Live read" : "Bundled sample"}, block {blockLabel(cheapest.block)}
+              </Badge>
+            </div>
+          ) : null}
           <p className="max-w-[65ch] text-base leading-relaxed text-muted-foreground">
             Ponderis replays Yuma Consensus on each subnet and prices the smallest validator coalition that rigs its
             rankings, so throw the deck to compare.
           </p>
+          {demo ? (
+            <p className="text-sm text-muted-foreground">
+              Recorded live read, block {blockLabel(demo.block)}: on SN {demo.netuid}, {demo.price.coalition.length}{" "}
+              validator{demo.price.coalition.length === 1 ? "" : "s"} with {pct(demo.price.shareOfTotal)} of stake lift
+              UID {demo.target} to rank {demo.price.newRank}.{" "}
+              <Button asChild variant="link" className="text-sm">
+                <Link href={DEMO_PATH}>Open it live</Link>
+              </Button>
+            </p>
+          ) : null}
         </section>
 
         <div className="order-last self-center lg:order-none lg:col-start-2 lg:row-start-1">

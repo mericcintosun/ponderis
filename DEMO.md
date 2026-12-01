@@ -14,7 +14,7 @@
 
 ## Steps
 
-1. **0 to 10 s, `/` (`app/page.tsx`).** The welcome state shows the cheapest takeover on the bench. Throw the deck.
+1. **0 to 10 s, `/` (`app/page.tsx`).** The welcome headline names the cheapest takeover on the bench and carries its "Bundled sample, block #N" badge. The line under it gives the recorded live read of SN 27 (block #9,624,542: 2 validators with 47.9% of stake lift UID 255 to rank 2), and its "Open it live" link leads straight into step 5. Throw the deck if there is time.
 2. **10 to 25 s, `/subnets` (`app/subnets/page.tsx`).** Type a netuid in "Read any subnet from finney". This navigates to `/subnets/<n>?live=1`.
 3. **10 to 25 s, `/subnets/[netuid]` (`app/subnets/[netuid]/page.tsx`).** The weight matrix and validator stake load with a block badge. If a recorded read exists for the netuid it shows within a second, then the current block replaces it.
 4. **25 to 45 s, same route.** Engine bars and chain bars overlap, and the Spearman, L1 and drifting-UID badges show.
