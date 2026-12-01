@@ -34,5 +34,10 @@ export const BRAND_FILES_RAW = process.env.NEXT_PUBLIC_BRAND_FILES ?? "";
  */
 export const SERVER_READ_BUDGET_MS = 8_000;
 
+// The demo scenario the rail CTA and the overview link open:
+// mirrors the README demo-netuid proof block (SN 27, block #9,624,376, target UID 255, top 5).
+export const DEMO_NETUID = 27;
+export const DEMO_PATH = "/subnets/27?live=1&k=0.50&target=255&top=5";
+
 /** Netuids the proof script reads live, in order. The first qualifying one is the demo netuid. */
 export const PROOF_NETUIDS = process.env.PROOF_NETUIDS || "8,19,27,1,4,9,51,64";

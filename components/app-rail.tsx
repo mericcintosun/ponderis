@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
 import { LeafRule } from "@/components/leaf-rule";
 import { Button } from "@/components/ui/button";
+import { DEMO_PATH } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
 const sections = [
@@ -22,7 +23,7 @@ export function AppRail() {
   return (
     <aside className="sticky top-0 z-30 md:fixed md:inset-y-0 md:left-0 md:w-64 md:border-r md:border-border md:bg-card">
       <div className="flex items-center justify-between gap-4 border-b border-border bg-background px-4 py-3 md:static md:h-full md:flex-col md:items-stretch md:justify-start md:border-b-0 md:bg-transparent md:px-5 md:py-7">
-        <Link href="/" className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <BrandMark size={28} />
           <span className="font-display text-2xl leading-none">Ponderis</span>
         </Link>
@@ -41,7 +42,7 @@ export function AppRail() {
                 href={s.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex min-h-11 items-center rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "bg-secondary text-foreground md:border-l-2 md:border-gold"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -58,7 +59,7 @@ export function AppRail() {
             Public finney RPC, no key, no install. Engine runs in this tab.
           </p>
           <Button asChild size="sm" className="md:h-10 md:w-full md:text-sm">
-            <Link href="/subnets/8">Price a collusion</Link>
+            <Link href={DEMO_PATH}>Price a collusion</Link>
           </Button>
         </div>
       </div>

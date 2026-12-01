@@ -39,7 +39,17 @@ The twelve subnets on the bench are **bundled samples**: seeded metagraphs shape
 
 ## Tech stack
 
-Next.js 15 (App Router), TypeScript strict, Tailwind CSS v4, shadcn-style primitives, `@polkadot/api`, `zod` for edge validation, `@react-spring/web` with `@use-gesture/react` for the throwable subnet deck, Vitest for tests, `tsx` for the seed and proof scripts, Vercel.
+Next.js 15 (App Router), TypeScript strict, Tailwind CSS v4, shadcn-style primitives, `@polkadot/api`, `zod` for edge validation, a Web Worker (`lib/yuma.worker.ts`) that runs collusion pricing and the kappa sweep off the main thread, `@react-spring/web` with `@use-gesture/react` for the throwable subnet deck and the spring price gauge, Vitest for tests, `tsx` for the seed and proof scripts, Vercel.
+
+## Track entry
+
+No sponsor bounties exist in this hackathon; one submission enters all three rows automatically.
+
+| Bounty | Prize | Slots | Required tech | Code file | DEMO step |
+| --- | --- | --- | --- | --- | --- |
+| Developer Tools & Infrastructure 1st Place | 1st Place: $1,500 USD | 1 | Bittensor finney (public RPC) | `lib/yuma.ts`, `lib/chain/read-snapshot.ts` | 3 to 7 |
+| Developer Tools & Infrastructure 2nd Place | 2nd Place: $1,000 USD | 1 | Bittensor finney (public RPC) | `lib/yuma.ts`, `lib/chain/read-snapshot.ts` | 3 to 7 |
+| Developer Tools & Infrastructure Community Prizes | Community Prizes (5 winners): $100 USD each ($500 USD total) | 5 | Bittensor finney (public RPC) | `lib/yuma.ts`, `lib/chain/read-snapshot.ts` | 3 to 7 |
 
 ## Quickstart
 
@@ -76,7 +86,6 @@ Routes:
 
 ## What we would build next
 
-- Move the engine into a Web Worker over `Float64Array` so 256-UID subnets reprice in under 50 ms while dragging.
 - Yuma 3 and liquid alpha variants with a switch, plus root stake weighting, to push live Spearman above 0.99 on more subnets.
 - More Vitest cases against the worked examples in the Bittensor consensus docs.
 - Publish `lib/yuma.ts` as a standalone npm package.
@@ -89,26 +98,26 @@ Filled by `npm run proof`. Nothing here is typed by hand.
 Live reads:
 
 <!-- PROOF:BEGIN live-read -->
-Live reads by `npm run proof` at 2026-12-01 03:43 UTC. Spearman and L1 compare engine incentive with the chain's `Incentive` vector at the chain's own hyperparameters. Prices use the default target (a near-zero miner) and goal top 5. "moves with kappa" is yes when the two prices differ. "engine ms" is the wall time of the two pricing runs. Each successful read is recorded to `public/snapshots/sn<netuid>.json` (recorded this run: SN 8, SN 19, SN 27, SN 1, SN 4, SN 9, SN 51, SN 64).
+Live reads by `npm run proof` at 2026-12-01 03:55 UTC. Spearman and L1 compare engine incentive with the chain's `Incentive` vector at the chain's own hyperparameters. Prices use the default target (a near-zero miner) and goal top 5. "moves with kappa" is yes when the two prices differ. "engine ms" is the wall time of the two pricing runs. Each successful read is recorded to `public/snapshots/sn<netuid>.json` (recorded this run: SN 8, SN 19, SN 27, SN 1, SN 4, SN 9, SN 51, SN 64).
 
 | netuid | block | UIDs | endpoint | read ms | Spearman | L1 | price at kappa 0.50 | price at kappa 0.60 | moves with kappa | engine ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | #9,624,376 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 4369 | 0.521 | 1.1153 | 83.0% (1 validator, UID 150 to rank 3) | 83.0% (1 validator, UID 150 to rank 3) | no | 1089 |
-| 19 | #9,624,376 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1936 | 1.000 | 0.1124 | 55.3% (1 validator, UID 153 to rank 5) | 55.3% (1 validator, UID 153 to rank 5) | no | 873 |
-| 27 | #9,624,376 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1850 | 1.000 | 0.0000 | 47.9% (2 validators, UID 255 to rank 2) | 67.1% (3 validators, UID 255 to rank 2) | yes | 894 |
-| 1 | #9,624,377 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1895 | 1.000 | 0.0000 | UID 211 already in top 5 | UID 211 already in top 5 | no | 93 |
-| 4 | #9,624,377 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1989 | 1.000 | 0.0000 | UID 7 already in top 5 | UID 7 already in top 5 | no | 75 |
-| 9 | #9,624,377 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1771 | 1.000 | 0.0000 | UID 171 already in top 5 | UID 171 already in top 5 | no | 83 |
-| 51 | #9,624,377 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1885 | 0.929 | 0.0114 | 22.5% (1 validator, UID 32 to rank 5) | 22.5% (1 validator, UID 32 to rank 5) | no | 897 |
-| 64 | #9,624,377 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1772 | 1.000 | 0.0001 | 50.6% (1 validator, UID 110 to rank 5) | 50.6% (1 validator, UID 110 to rank 5) | no | 966 |
+| 8 | #9,624,434 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 4216 | 0.521 | 1.1153 | 83.0% (1 validator, UID 150 to rank 3) | 83.0% (1 validator, UID 150 to rank 3) | no | 974 |
+| 19 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1863 | 1.000 | 0.1124 | 55.3% (1 validator, UID 153 to rank 5) | 55.3% (1 validator, UID 153 to rank 5) | no | 842 |
+| 27 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1874 | 1.000 | 0.0000 | 47.9% (2 validators, UID 255 to rank 2) | 67.1% (3 validators, UID 255 to rank 2) | yes | 866 |
+| 1 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1791 | 1.000 | 0.0000 | UID 211 already in top 5 | UID 211 already in top 5 | no | 78 |
+| 4 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1825 | 1.000 | 0.0000 | UID 7 already in top 5 | UID 7 already in top 5 | no | 77 |
+| 9 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1832 | 1.000 | 0.0000 | UID 171 already in top 5 | UID 171 already in top 5 | no | 85 |
+| 51 | #9,624,435 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1843 | 0.929 | 0.0114 | 22.5% (1 validator, UID 32 to rank 5) | 22.5% (1 validator, UID 32 to rank 5) | no | 1010 |
+| 64 | #9,624,436 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1918 | 1.000 | 0.0001 | 50.6% (1 validator, UID 110 to rank 5) | 50.6% (1 validator, UID 110 to rank 5) | no | 832 |
 <!-- PROOF:END live-read -->
 
 Demo netuid (the first scanned netuid where the price exists at kappa 0.50 and 0.60, moves between them, and Spearman is at least 0.95):
 
 <!-- PROOF:BEGIN demo-netuid -->
-Demo netuid: **SN 27** (block #9,624,376, Spearman 1.000).
+Demo netuid: **SN 27** (block #9,624,435, Spearman 1.000).
 
-Target UID 255, goal top 5. At kappa 0.50, 2 validators with 47.9% of stake move it from rank 2 to rank 2. At kappa 0.60 it takes 3 validators with 67.1%.
+Target UID 255, goal top 5. At kappa 0.50, 2 validators with 47.9% of stake move it from zero incentive to rank 2. At kappa 0.60 it takes 3 validators with 67.1%.
 
 Open `/subnets/27?live=1&k=0.50&target=255&top=5` and drag kappa to 0.60.
 <!-- PROOF:END demo-netuid -->
@@ -116,8 +125,12 @@ Open `/subnets/27?live=1&k=0.50&target=255&top=5` and drag kappa to 0.60.
 Engine tests:
 
 <!-- PROOF:BEGIN engine-tests -->
-21 of 21 tests passed (`npm test`, Vitest, files in `tests/`).
+30 of 30 tests passed (`npm test`, Vitest, files in `tests/`).
 <!-- PROOF:END engine-tests -->
+
+## Security
+
+Read-only, no wallet, no key: see [SECURITY.md](SECURITY.md) for the chain endpoints, browser storage, response headers and open findings.
 
 ## Prior work disclosure
 
