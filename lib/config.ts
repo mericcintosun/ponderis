@@ -35,7 +35,7 @@ export const BRAND_FILES_RAW = process.env.NEXT_PUBLIC_BRAND_FILES ?? "";
 export const SERVER_READ_BUDGET_MS = 8_000;
 
 // The demo scenario the rail CTA and the overview link open:
-// mirrors the README demo-netuid proof block (SN 27, block #9,624,376, target UID 255, top 5).
+// mirrors the README demo-netuid proof block (SN 27, target UID 255, top 5; the block is named there).
 export const DEMO_NETUID = 27;
 export const DEMO_PATH = "/subnets/27?live=1&k=0.50&target=255&top=5";
 

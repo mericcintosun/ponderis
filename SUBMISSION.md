@@ -8,13 +8,13 @@ Ponderis
 
 ## 2. Short description
 
-The form asks for a one-liner; this text is 183 characters.
+The form asks for a one-liner; this text is 204 characters.
 
-Ponderis replays Yuma Consensus on a live Bittensor subnet and prices how much validator stake it takes to push one miner into the top ranks. Drag kappa, watch the price move. No key.
+Ponderis replays Yuma Consensus on a live Bittensor subnet and prices how much validator stake it takes (greedy upper bound) to push one miner into the top ranks. Drag kappa, watch the price move. No key.
 
 Longer description (if the form allows it):
 
-Ponderis turns incentive design review into a number: the share of validator stake a coalition needs to push a chosen miner into the top ranks, computed by a Yuma engine checked against the chain's own incentive vector. On SN 27 at block #9,624,542, that price is 47.9% of stake at kappa 0.50 and 67.1% at kappa 0.60, so a subnet owner can show what a kappa vote buys before it ships.
+Ponderis turns incentive design review into a number: the share of validator stake a coalition needs to push a chosen miner into the top ranks, computed by a Yuma engine checked against the chain's own incentive vector. On SN 27 at block #9,624,630, that price is 47.9% of stake at kappa 0.50 and 67.1% at kappa 0.60, so a subnet owner can show what a kappa vote buys before it ships.
 
 ## 3. Selected track
 
@@ -33,7 +33,7 @@ https://ponderis.vercel.app
 Click "Price a collusion" in the rail. It opens SN 27 on live finney data: 2 validators with 47.9% of stake lift UID 255 from zero incentive to rank 2 at kappa 0.50; at kappa 0.60 it takes 3 validators with 67.1%. Bench subnets on the overview are labelled "Bundled sample"; live reads are labelled "Live read" with their block.
 
 <!-- PROOF:BEGIN demo-accuracy -->
-SN 27 at block #9,624,630: Spearman 1.000, L1 0.0000 against chain Incentive.
+SN 27 at block #9,624,694: Spearman 1.000, L1 0.0000 against chain Incentive.
 <!-- PROOF:END demo-accuracy -->
 
 ## 6. Technical documentation
@@ -41,9 +41,10 @@ SN 27 at block #9,624,630: Spearman 1.000, L1 0.0000 against chain Incentive.
 README.md in the repo:
 - "Try it in 60 seconds": the four-step walk-through.
 - "Architecture": a module diagram from the workbench page to the worker, the engine, the adapter, the live route and finney.
+- "For mechanism designers" and "For subnet designers: kappa sweep": the greedy upper bound, and the SN 27 price across kappa 0.30 to 0.80 written by `npm run proof`.
 - "How it uses Bittensor": RPC endpoints, storage items read, the live API route and its error codes, the fallback order.
-- "Quickstart": install, run, test, proof.
-- "Proof": live reads, the demo netuid and the test count, written by `npm run proof`.
+- "Quickstart": install, run, test, proof; "Use it from a script" (curl, the `data` fields, a Python check of an exported run) and "What Ponderis reads from finney".
+- "Proof": live reads, the demo netuid and the test count, written by `npm run proof`; the accuracy table at the top adds a "why" column.
 - SECURITY.md: read-only design, endpoints, browser storage, response headers, open findings.
 
 ## 7. Go-to-market summary
