@@ -4,8 +4,10 @@ import { LeafRule } from "@/components/leaf-rule";
 import { SceneSlot } from "@/components/scene-slot";
 import { SubnetDeck } from "@/components/subnet-deck";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getAdapter } from "@/lib/adapter";
+import { DEMO_NETUID, DEMO_PATH } from "@/lib/config";
 import { blockLabel, pct } from "@/lib/summary";
 
 const words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
@@ -37,6 +39,12 @@ export default async function Overview() {
             chain&apos;s own incentive vector, then searches for the smallest validator coalition that can push one
             miner into the top ranks. Throw the cards to walk the bench.
           </p>
+          <p className="max-w-[68ch] text-base leading-relaxed text-muted-foreground">
+            Built for subnet owners weighing a hyperparameter vote, teams designing a new subnet, and validator operators.
+          </p>
+          <Button asChild variant="link" className="text-base">
+            <Link href={DEMO_PATH}>Open the SN {DEMO_NETUID} takeover on live data</Link>
+          </Button>
         </div>
         <SceneSlot
           n={1}
