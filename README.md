@@ -14,7 +14,7 @@ The closest tool, `bactensor/yuma-simulation`, is a Python package that compares
 
 ## The solution
 
-Type a netuid. Ponderis reads the subnet's storage from the public finney RPC (no key, no backend), then:
+Type a netuid. Ponderis reads the subnet's storage from the public finney RPC (no key; the Ponderis server reads it, or your browser does when the server runs on samples), then:
 
 1. **Replays the epoch.** A TypeScript Yuma engine computes stake-weighted kappa consensus, clipping, ranks, incentive, bond EMA with bonds penalty, and dividends.
 2. **Scores itself against the chain.** Engine incentive is compared with the chain's `Incentive` vector: Spearman rank correlation, L1 error, and the list of UIDs that drift. If the engine disagrees with the chain, the page says so.
@@ -26,7 +26,8 @@ One finding the tool surfaces right away: validators whose weights are older tha
 
 ## How it uses Bittensor
 
-- `@polkadot/api` connects from the browser to `wss://entrypoint-finney.opentensor.ai:443`, with `wss://archive.chain.opentensor.ai:443` as fallback.
+- `@polkadot/api` connects to `wss://entrypoint-finney.opentensor.ai:443`, with one retry on `wss://archive.chain.opentensor.ai:443`. With `ADAPTER_MODE=real` the Ponderis server does the read; otherwise your browser does it over the same public RPC.
+- `GET /api/subnets/<netuid>/live` returns the live snapshot JSON read by the server (`{ ok, data, source: "live", block }`), so any tool can curl it. It retries once on the archive node. Failures come back as `{ ok: false, error, hint }` with a typed code (`invalid_input`, `not_found`, `upstream_timeout`, `upstream_error`, `parse_failure`, `not_configured`).
 - Storage read from `SubtensorModule`: `SubnetworkN`, `Keys`, `TotalHotkeyAlpha`, `ValidatorPermit`, `LastUpdate`, `ActivityCutoff`, `Weights`, `Bonds`, `Incentive`, `Dividends`, `Kappa`, `BondsPenalty`, `BondsMovingAverage` (mechanism 0).
 - The engine (`lib/yuma.ts`) implements Yuma Consensus as described in the Bittensor consensus docs and the kappa and bonds penalty hyperparameter pages.
 - The last successful live read is cached in `localStorage`, so a slow RPC still shows a real block, labelled with its block number.
@@ -37,7 +38,7 @@ The twelve subnets on the bench are **bundled samples**: seeded metagraphs shape
 
 ## Tech stack
 
-Next.js 15 (App Router), TypeScript strict, Tailwind CSS v4, shadcn-style primitives, `@polkadot/api`, `@react-spring/web` with `@use-gesture/react` for the throwable subnet deck, `tsx` for the seed script, Vercel.
+Next.js 15 (App Router), TypeScript strict, Tailwind CSS v4, shadcn-style primitives, `@polkadot/api`, `zod` for edge validation, `@react-spring/web` with `@use-gesture/react` for the throwable subnet deck, Vitest for tests, `tsx` for the seed and proof scripts, Vercel.
 
 ## Quickstart
 
@@ -45,11 +46,13 @@ Next.js 15 (App Router), TypeScript strict, Tailwind CSS v4, shadcn-style primit
 npm install
 npm run dev
 # open http://localhost:3000
+npm test         # Vitest: engine, decoder and schema cases in tests/
+npm run proof    # live finney reads plus the test count, written into the Proof section below
 ```
 
 `npm run seed` writes `fixtures/bench.json`, every bench summary and run as plain JSON for diffing against Python `yuma-simulation`.
 
-No environment variables are required. To point at your own node, copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUBTENSOR_RPC`.
+No environment variables are required and no key exists. To point at your own node, copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUBTENSOR_RPC`. Set `ADAPTER_MODE=real` to have the server read finney live; `PROOF_NETUIDS` picks the netuids `npm run proof` reads.
 
 Routes:
 
@@ -62,9 +65,31 @@ Routes:
 
 - Move the engine into a Web Worker over `Float64Array` so 256-UID subnets reprice in under 50 ms while dragging.
 - Yuma 3 and liquid alpha variants with a switch, plus root stake weighting, to push live Spearman above 0.99 on more subnets.
-- Vitest suite against the worked examples in the Bittensor consensus docs.
+- More Vitest cases against the worked examples in the Bittensor consensus docs.
 - Publish `lib/yuma.ts` as a standalone npm package.
 - Multi-epoch view: how many epochs a coalition needs before bonds make the attack pay.
+
+## Proof
+
+Filled by `npm run proof`. Nothing here is typed by hand.
+
+Live reads:
+
+<!-- PROOF:BEGIN live-read -->
+Live reads by `npm run proof` at 2026-12-01 03:32 UTC. Spearman and L1 compare engine incentive with the chain's `Incentive` vector at the chain's own hyperparameters. Prices use the default target (a near-zero miner) and goal top 5.
+
+| netuid | block | UIDs | endpoint | read ms | Spearman | L1 | price at kappa 0.50 | price at kappa 0.60 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 | #9,624,321 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 4377 | 0.521 | 1.1153 | 83.0% (1 validator, UID 150 to rank 3) | 83.0% (1 validator, UID 150 to rank 3) |
+| 19 | #9,624,322 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1896 | 1.000 | 0.1124 | 1.3% (1 validator, UID 153 to rank 5) | 1.3% (1 validator, UID 153 to rank 5) |
+| 27 | #9,624,322 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1882 | 1.000 | 0.0000 | UID 255 already in top 5 | UID 255 already in top 5 |
+<!-- PROOF:END live-read -->
+
+Engine tests:
+
+<!-- PROOF:BEGIN engine-tests -->
+20 of 20 tests passed (`npm test`, Vitest, files in `tests/`).
+<!-- PROOF:END engine-tests -->
 
 ## Prior work disclosure
 

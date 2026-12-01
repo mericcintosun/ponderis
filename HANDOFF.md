@@ -1,5 +1,44 @@
 # HANDOFF: Ponderis
 
+## Phase 2: server-side finney reader behind the adapter seam
+
+**Goal:** `ADAPTER_MODE=real` makes `getAdapter().readLive(netuid)` read `SubtensorModule` storage from finney on the server, exposed at `GET /api/subnets/[netuid]/live`. The workbench asks that route first, falls back to the browser read, then to the cached or bundled snapshot, and says in words which one it shows.
+
+**Status:**
+- Slice 1 (config, error codes, schemas): done. `lib/config.ts` is the only reader of `process.env`. `lib/errors.ts` has `ErrorCode`, `ChainReadError`, `HINTS`, `toFailure`. `lib/schemas.ts` has `netuidParamSchema`, `snapshotSchema`, `liveResponseSchema`. `ApiResult` failures are now `{ ok: false, error, hint }`; `LiveRead` added. `app/api/subnets/[netuid]/route.ts` parses with `netuidParamSchema.safeParse` first.
+- Slice 2 (shared reader, real adapter, live route): code done, not run. `lib/chain/decode.ts` and `lib/chain/read-snapshot.ts` hold the reader; the storage calls are unchanged from Phase 1. `readSnapshotWithRetry` tries `RPC_PRIMARY`, then retries once on `RPC_FALLBACK` (loop bound `RETRY_COUNT + 1`; `not_found` is not retried). `lib/adapter.real.ts` and `app/api/subnets/[netuid]/live/route.ts` are new. `next.config.ts` adds `serverExternalPackages: ["@polkadot/api"]`. Whether the server read returns a real snapshot is unverified until the runner runs `npm run proof` or someone opens the route.
+- Slice 3 (workbench): done. Server route first (with an `AbortController` timeout of 60 s), then the browser read, then the cache. The message is picked by switching on the error code. It shows one source line (server, browser, bundled sample, or last live read kept in this browser) and one adapter mode line.
+- Slice 4 (Vitest): done, not run. 5 engine cases, 7 decode cases, 8 schema cases (counting `it.each` rows).
+- Slice 5 (proof, live contract, docs): done, not run. `scripts/proof.ts`, `.farm-live.json`, README Proof section with both marker pairs, Quickstart, the "How it uses Bittensor" bullet, and the stack line.
+
+**Decisions:**
+- `readLive` is real in real mode. `listSubnets`, `getSnapshot` and `listRuns` in `realAdapter` still delegate to `fakeAdapter`. They are the bench samples (labelled "Bundled sample"), and keeping them local means no network call happens at build time (`generateStaticParams`) or on every page render.
+- `.farm-live.json` has empty `requiredEnv` because the real path uses the public, keyless finney RPC: there is no secret to configure.
+- `serverExternalPackages: ["@polkadot/api"]`: the server route loads `@polkadot/api` from `node_modules` at runtime instead of bundling it, which keeps its wasm crypto and websocket code intact. It is still only reached through a dynamic `import()`, so no bundle imports it at module top level.
+- `maxDuration = 60` is a literal in the route file, because Next reads route segment config statically. A comment points to `LIVE_ROUTE_MAX_SECONDS`.
+- `lib/config.ts` holds no secret, so the workbench imports the three timeout constants from it. No `"use client"` file imports a module that reads a secret, because no secret exists in this codebase.
+- The workbench skips the browser read after `not_found` (the browser would get the same answer) and goes straight to the cached or bundled snapshot.
+- A cached live snapshot shown after both reads fail says "Last live read kept in this browser, block #X: finney did not answer this time.", since neither the server line nor the browser line would be true for it.
+- `toFailure` never passes provider text through. `ChainReadError.message` keeps the detail for server-side debugging only, and logs carry codes, ids, counts and durations.
+- The proof table prices at kappa 0.50 and 0.60 explicitly (`summarize(snap, { params: { kappa } })`), so the column headers are exact even when the chain's kappa is 32767/65535. Spearman and L1 come from the chain's own hyperparameters, because `summarize` runs the accuracy epoch on `snap.params`.
+- DEMO.md "Data honesty" and the CLAUDE.md stack lines were updated to describe the server read.
+
+**Failed attempts:** none. No command was run, so build or runtime errors are still possible. In particular, `@polkadot/api` under the Next server runtime has not been exercised yet.
+
+**Files changed:** lib/config.ts (new), lib/errors.ts (new), lib/schemas.ts (new), lib/chain/decode.ts (new), lib/chain/read-snapshot.ts (new), lib/adapter.real.ts (new), app/api/subnets/[netuid]/live/route.ts (new), vitest.config.mts (new), tests/yuma.test.ts (new), tests/decode.test.ts (new), tests/schemas.test.ts (new), scripts/proof.ts (new), .farm-live.json (new), .farm-commits.json (new), lib/types.ts, lib/brand-files.ts, lib/adapter.ts, lib/subtensor.ts, app/api/subnets/[netuid]/route.ts, app/subnets/[netuid]/page.tsx, components/collusion-workbench.tsx, next.config.ts, package.json, .env.example, README.md, DEMO.md, CLAUDE.md, HANDOFF.md.
+
+**Commands run:** none, the runner runs them. Test commands: `npm test` and `npm run proof`.
+
+**Open questions:**
+- Do the bench commit-reveal flags for SN 8, 19 and 27 (all `false` in `lib/data/seed.ts`) match live commit-reveal state on finney? Check taostats.io/subnets before trusting the proof Spearman for them.
+- Is root TAO stake times `TaoWeight` needed? Judge it from the proof table: Spearman below 0.95 on 2 of 3 netuids points that way.
+- Engine edge case, needs a `lib/yuma.ts` change (asking first): when a coalition holds less than kappa and the honest remainder also holds less than kappa, every miner column gets consensus 0. Incentive is then all zero, and `rankOf` gives the target rank 1, so `priceCollusion` accepts that coalition as a takeover. Example: stakes 0.45 / 0.30 / 0.25, goal top 2, kappa 0.60. Coalition {0} "wins" with 45%, while at kappa 0.50 the price is 75%, so the price falls as kappa rises. Proposed fix: in `priceCollusion`, require the target's incentive to be above 0 before accepting a rank. The engine test fixture avoids this case on purpose.
+- Possible storage name mismatch (not changed this phase): `lib/chain/read-snapshot.ts` reads `Weights`, `Bonds`, `Incentive`, `Dividends` and `LastUpdate` keyed by `netuid`. Newer subtensor runtimes key some of these by `NetUidStorageIndex` (mechanism-aware). For mechanism 0 the index equals the netuid, so this should hold, but `upstream_error` or `parse_failure` rows in the proof table would point here first.
+
+**Next best step:** Web Worker engine, then the spring price gauge (kit interaction 2), then accuracy work driven by the proof table.
+
+---
+
 ## Phase 1: walking skeleton on the adapter seam
 
 **Goal:** Phase 1 seams. DEMO.md contract, adapter seam (`ADAPTER_MODE=fake|real`), typed API stubs, tokens enforced, error, loading and empty surfaces. No new features.

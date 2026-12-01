@@ -22,4 +22,4 @@
 
 ## Data honesty
 
-Every bench subnet and every activity run is a bundled sample, labelled "Bundled sample" with its block. Steps 2 to 6 read finney live in the browser over the public RPC. If the RPC is down, the workbench says so and keeps the labelled sample or the last live read.
+Every bench subnet and every activity run is a bundled sample, labelled "Bundled sample" with its block. Steps 2 to 6 read finney live over the public RPC: the Ponderis server reads it through `/api/subnets/<netuid>/live` when `ADAPTER_MODE=real`, and the browser reads it when the server runs on samples or the server read fails. The workbench says which one in words under the source badge. If the RPC is down, the workbench says so and keeps the labelled sample or the last live read.
