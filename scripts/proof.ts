@@ -19,7 +19,7 @@ import { ChainReadError, HINTS, toFailure } from "../lib/errors";
 import { netuidParamSchema, snapshotSchema } from "../lib/schemas";
 import { blockLabel, pct, summarize, toInput } from "../lib/summary";
 import type { Snapshot, SubnetSummary } from "../lib/types";
-import { compareToChain, runEpoch, type CollusionResult } from "../lib/yuma";
+import { compareToChain, kappaSweep, runEpoch, type CollusionResult } from "../lib/yuma";
 
 // Eight netuids at 2 to 5 s each fit well inside this; the per-read guard below still
 // stops early when the RPC is slow, so the script never hangs.
@@ -30,6 +30,10 @@ const SNAPSHOT_DIR = path.join(process.cwd(), "public", "snapshots");
 const MIN_REMAINING_FOR_READ_MS = 40_000;
 const RESERVED_FOR_TESTS_MS = 25_000;
 const VITEST_TIMEOUT_MS = 60_000;
+/** Kappa values of the README kappa-sweep table, the same range as the workbench staircase. */
+const SWEEP_KAPPAS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
+/** Spearman at or above this prints as 1.000, so the ranking matches the chain exactly. */
+const EXACT_SPEARMAN = 0.9995;
 
 const ROOT = process.cwd();
 const README = path.join(ROOT, "README.md");
@@ -93,6 +97,8 @@ interface ScanRow {
   at50: SubnetSummary;
   at60: SubnetSummary;
   moves: boolean;
+  /** The live read itself, kept for the kappa sweep on the demo netuid. */
+  snap?: Snapshot;
 }
 
 /** One row of the accuracy-summary table: scanned values, or the reason the read did not happen. */
@@ -156,6 +162,7 @@ async function liveReadBlock(): Promise<{
         at50,
         at60,
         moves,
+        snap: netuid === DEMO_NETUID ? snap : undefined,
       };
       scanned.push(row);
       accuracy.push({ netuid: String(netuid), row, reason: "" });
@@ -191,20 +198,40 @@ function accuracySummaryBlock(accuracy: AccuracyRow[], testsBody: string): { bod
   }
   const rows = accuracy.map(({ netuid, row, reason }) =>
     row
-      ? `| ${row.netuid} | ${blockLabel(row.block)} | ${row.spearman.toFixed(3)} | ${row.l1.toFixed(4)} | ${row.drifting} |`
-      : `| ${netuid} | ${reason} | | | |`
+      ? `| ${row.netuid} | ${blockLabel(row.block)} | ${row.spearman.toFixed(3)} | ${row.l1.toFixed(4)} | ${row.drifting} | ${whyCell(row)} |`
+      : `| ${netuid} | ${reason} | | | | |`
   );
+  const read = accuracy.flatMap((a) => (a.row ? [a.row] : []));
+  const exact = read.filter((r) => r.spearman >= EXACT_SPEARMAN).length;
+  const off = read.length - exact;
+  const matchLine =
+    off > 0
+      ? `${exact} of ${read.length} subnets match chain ranking exactly (Spearman 1.000); the ${off} that drift are explained in Known limits.`
+      : `${exact} of ${read.length} subnets match chain ranking exactly (Spearman 1.000).`;
   const body = [
     "Engine against chain `Incentive` on live finney reads by `npm run proof` (full table in [Proof](#proof)). Low Spearman rows stay in the table.",
     "",
-    "| netuid | block | Spearman | L1 | drifting UIDs |",
-    "| --- | --- | --- | --- | --- |",
+    "| netuid | block | Spearman | L1 | drifting UIDs | why |",
+    "| --- | --- | --- | --- | --- | --- |",
     ...rows,
     "",
+    ...(read.length > 0 ? [matchLine, ""] : []),
     testsLine,
   ].join("\n");
-  const read = accuracy.filter((a) => a.row).length;
-  return { body, summary: `accuracy-summary: ${read} of ${accuracy.length} rows` };
+  return { body, summary: `accuracy-summary: ${read.length} of ${accuracy.length} rows, ${exact} match chain ranking exactly` };
+}
+
+/**
+ * The "why" cell of the accuracy table, from the measured values only. The root stake cause
+ * is a suspicion (it is the largest known gap, see README Known limits), not a measurement.
+ */
+function whyCell(row: ScanRow): string {
+  if (row.spearman >= EXACT_SPEARMAN) {
+    return row.drifting === 0
+      ? "matches chain"
+      : `ranking matches, ${row.drifting} UID${row.drifting === 1 ? "" : "s"} drift in value, see Known limits`;
+  }
+  return "suspected: root stake not weighted (tao_weight), see Known limits";
 }
 
 /** One line for SUBMISSION.md section 5: the demo netuid's accuracy from this run. */
@@ -214,6 +241,47 @@ function demoAccuracyBlock(scanned: ScanRow[]): { body: string; summary: string 
     ? `SN ${r.netuid} at block ${blockLabel(r.block)}: Spearman ${r.spearman.toFixed(3)}, L1 ${r.l1.toFixed(4)} against chain Incentive.`
     : `Not run in this build: SN ${DEMO_NETUID} was not read from finney in this run.`;
   return { body: line, summary: `demo-accuracy: ${line}` };
+}
+
+/**
+ * README "For subnet designers": the greedy price on the demo netuid's live read across
+ * SWEEP_KAPPAS, at the demo target and goal, then two sentences: where the coalition first
+ * grows, and the idle stake share that lowers the price.
+ */
+function kappaSweepBlock(scanned: ScanRow[]): { body: string; summary: string } {
+  const r = scanned.find((s) => s.netuid === DEMO_NETUID);
+  if (!r || !r.snap) {
+    const line = `Not run in this build: SN ${DEMO_NETUID} was not read from finney in this run.`;
+    return { body: line, summary: `kappa-sweep: ${line}` };
+  }
+  const snap = r.snap;
+  const { target, topN } = r.at50;
+  const sweep = kappaSweep(toInput(snap), snap.params, target, topN, SWEEP_KAPPAS);
+  const count = (p: CollusionResult) => p.coalition.length;
+  const share = (p: CollusionResult) => (count(p) > 0 ? pct(p.shareOfTotal) : "no coalition");
+  const rows = sweep.map(({ kappa, result: p }) => {
+    if (count(p) > 0) return `| ${kappa.toFixed(2)} | ${count(p)} | ${pct(p.shareOfTotal)} |`;
+    const why = p.feasible ? `already in top ${topN}` : `no coalition reaches top ${topN}`;
+    return `| ${kappa.toFixed(2)} | ${why} | |`;
+  });
+
+  const jump = sweep.findIndex((s, i) => i > 0 && count(s.result) > count(sweep[i - 1].result));
+  const first =
+    jump > 0
+      ? `The price first jumps at kappa ${sweep[jump].kappa.toFixed(2)}: the coalition grows from ${count(sweep[jump - 1].result)} to ${count(sweep[jump].result)} validator${count(sweep[jump].result) === 1 ? "" : "s"}, and its stake share from ${share(sweep[jump - 1].result)} to ${share(sweep[jump].result)}.`
+      : `The coalition size does not grow anywhere between kappa ${SWEEP_KAPPAS[0].toFixed(2)} and ${SWEEP_KAPPAS[SWEEP_KAPPAS.length - 1].toFixed(2)} on this read.`;
+  const second = `Idle validators hold ${pct(r.at50.idleStakeShare)} of validator stake on this read; they do not vote, so kappa is measured against active stake, and every point of idle stake lowers the price as a share of all stake.`;
+
+  const body = [
+    `Live finney read recorded by \`npm run proof\`, SN ${r.netuid} block ${blockLabel(r.block)}, target UID ${target}, goal top ${topN}.`,
+    "",
+    "| kappa | coalition validators | stake share |",
+    "| --- | --- | --- |",
+    ...rows,
+    "",
+    `${first} ${second}`,
+  ].join("\n");
+  return { body, summary: `kappa-sweep: SN ${r.netuid}, ${sweep.length} kappa values` };
 }
 
 /** Name the first scanned netuid where the price exists at both kappas, moves, and the engine agrees with the chain. */
@@ -314,6 +382,13 @@ async function main() {
   }
   const demo = demoNetuidBlock(live.scanned);
   const demoAcc = demoAccuracyBlock(live.scanned);
+  let sweep: { body: string; summary: string };
+  try {
+    sweep = kappaSweepBlock(live.scanned);
+  } catch (e) {
+    const line = `Not run in this build: the kappa sweep failed (${toFailure(e).error}).`;
+    sweep = { body: line, summary: `kappa-sweep: ${line}` };
+  }
 
   let tests: { body: string; summary: string };
   try {
@@ -330,6 +405,7 @@ async function main() {
     readme = writeBlock(readme, "demo-netuid", demo.body);
     readme = writeBlock(readme, "engine-tests", tests.body);
     readme = writeBlock(readme, "accuracy-summary", acc.body);
+    readme = writeBlock(readme, "kappa-sweep", sweep.body);
     writeFileSync(README, readme);
   } catch {
     console.log("proof: README.md could not be updated");
@@ -348,6 +424,7 @@ async function main() {
   console.log(tests.summary);
   console.log(acc.summary);
   console.log(demoAcc.summary);
+  console.log(sweep.summary);
 }
 
 main()
