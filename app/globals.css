@@ -1,30 +1,39 @@
 @import "tailwindcss";
 
-/* shadcn-style design tokens. The ONLY place colors live: restyle a project by
-   editing these variables from IDENTITY.md; components never carry hex.
-   TEMPLATE placeholder palette: warm neutral, deliberately NOT the navy ground +
-   teal accent the scaffold rules ban, so a token the scaffold forgets to
-   rewrite cannot reintroduce that look. Every value below is replaced. */
+/* D3 conservatory. Every hex below comes from the IDENTITY.md key block. Components
+   never carry a hex: they use these tokens (or color-mix of these tokens). */
 :root {
-  --background: oklch(0.985 0.004 80);
-  --foreground: oklch(0.2 0.01 60);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.01 60);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.01 60);
-  --primary: oklch(0.45 0.12 40);
-  --primary-foreground: oklch(0.98 0.005 80);
-  --secondary: oklch(0.94 0.008 80);
-  --secondary-foreground: oklch(0.25 0.01 60);
-  --muted: oklch(0.94 0.008 80);
-  --muted-foreground: oklch(0.5 0.01 60);
-  --accent: oklch(0.92 0.02 60);
-  --accent-foreground: oklch(0.2 0.01 60);
-  --destructive: oklch(0.55 0.19 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.88 0.01 80);
-  --input: oklch(0.88 0.01 80);
-  --ring: oklch(0.45 0.12 40);
+  --ground: #0e1a12;
+  --surface: #142418;
+  --deep: #1c3122;
+  --line: #2c4633;
+  --ink: #ecf2e8;
+  --coral: #ef6a4d;
+  --on-coral: #0e1a12;
+  --gold: #d9a441;
+  --ok: #69a56f;
+  --warn: #e0b84e;
+  --bad: #ef6a5a;
+
+  --background: var(--ground);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--coral);
+  --primary-foreground: var(--on-coral);
+  --secondary: var(--deep);
+  --secondary-foreground: var(--ink);
+  --muted: var(--deep);
+  --muted-foreground: color-mix(in oklab, var(--ink) 66%, var(--ground));
+  --accent: var(--deep);
+  --accent-foreground: var(--ink);
+  --destructive: var(--bad);
+  --destructive-foreground: var(--ground);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--gold);
   --radius: 0.375rem;
 }
 
@@ -48,13 +57,89 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --color-gold: var(--gold);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  /* RADIUS soft: 0.375rem on every card, panel and control, whatever utility asks. */
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius);
+  --font-display: var(--font-instrument-serif), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-sans: var(--font-instrument-sans), "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
+  /* the single warm apricot glow of the glasshouse */
+  background-image: radial-gradient(
+    ellipse 70rem 42rem at 88% -12%,
+    color-mix(in oklab, var(--coral) 17%, transparent),
+    transparent 62%
+  );
+  background-attachment: fixed;
   color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--gold) 45%, transparent);
+}
+
+/* panel glass: a shade lighter than the ground, a thin gold light along the top edge */
+.ponderis-glass {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, var(--gold) 28%, transparent),
+    0 18px 40px -28px color-mix(in oklab, var(--ground) 95%, transparent);
+}
+
+/* M1 rise: translateY(18px) to 0 plus fade, 500ms, one keyframe block */
+@keyframes ponderis-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ponderis-rise {
+  animation: ponderis-rise 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ponderis-rise-group > * {
+  animation: ponderis-rise 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.ponderis-rise-group > *:nth-child(2) {
+  animation-delay: 70ms;
+}
+.ponderis-rise-group > *:nth-child(3) {
+  animation-delay: 140ms;
+}
+.ponderis-rise-group > *:nth-child(4) {
+  animation-delay: 210ms;
+}
+.ponderis-rise-group > *:nth-child(n + 5) {
+  animation-delay: 280ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ponderis-rise,
+  .ponderis-rise-group > * {
+    animation: none;
+  }
 }
