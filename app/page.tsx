@@ -1,33 +1,105 @@
+import Link from "next/link";
+import { LeafRule } from "@/components/leaf-rule";
+import { SceneSlot } from "@/components/scene-slot";
+import { SubnetDeck } from "@/components/subnet-deck";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { seed } from "@/lib/data";
+import { Card, CardContent } from "@/components/ui/card";
+import { findSubnet, runs, sampleSnapshot, subnets } from "@/lib/data";
+import { blockLabel, pct, summarize } from "@/lib/summary";
 
-// TEMPLATE: this page must be rewritten with the idea's real copy at scaffold
-// time: hero with the product one-liner and ONE primary CTA, 2-3 product
-// sections, footer. Use the shadcn primitives in components/ui; never bare
-// unstyled HTML controls. No template copy may survive.
-export default function Home() {
+const words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+
+export default function Overview() {
+  const summaries = subnets.map((s) => summarize(sampleSnapshot(s)));
+  const priced = summaries.filter((s) => s.price.coalition.length > 0);
+  const cheapest = priced.reduce((a, b) => (b.price.shareOfTotal < a.price.shareOfTotal ? b : a), priced[0]);
+  const deck = [...summaries].sort((a, b) => a.price.shareOfTotal - b.price.shareOfTotal);
+  const recent = runs.slice(0, 3);
+
   return (
-    <div className="space-y-16 py-10">
-      <section className="mx-auto max-w-2xl space-y-6 text-center">
-        <Badge variant="outline">TEMPLATE</Badge>
-        <h1 className="text-4xl font-bold tracking-tight">Template</h1>
-        <p className="text-lg text-muted-foreground">
-          Warm-start scaffold. If you can read this in a shipped product, the scaffold step failed.
-        </p>
-        <Button size="lg">Primary CTA</Button>
+    <div className="space-y-12">
+      <section className="ponderis-rise-group grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">Welcome back to the bench</p>
+          <h1 className="text-4xl leading-[1.08] md:text-6xl">
+            {words[summaries.length] ?? summaries.length} subnets are on the bench.{" "}
+            {cheapest ? (
+              <span className="text-muted-foreground">
+                The cheapest takeover, on SN {cheapest.netuid}, costs {pct(cheapest.price.shareOfTotal)} of validator stake.
+              </span>
+            ) : null}
+          </h1>
+          <p className="max-w-[68ch] text-base leading-relaxed text-muted-foreground">
+            Ponderis replays Yuma Consensus on a subnet&apos;s weights in this tab, checks the result against the
+            chain&apos;s own incentive vector, then searches for the smallest validator coalition that can push one
+            miner into the top ranks. Throw the cards to walk the bench.
+          </p>
+        </div>
+        <SceneSlot
+          n={1}
+          alt="Night glasshouse bench: three lanterns of different sizes lean over one small seedling and tip a brass balance toward it"
+          width={960}
+          height={720}
+          className="rounded-lg border border-border"
+        />
       </section>
-      <section className="grid gap-4 sm:grid-cols-2">
-        {seed.map((s) => (
-          <Card key={s.id}>
-            <CardHeader>
-              <CardTitle>{s.name}</CardTitle>
-              <CardDescription>Replace with a real feature card.</CardDescription>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">Seed-driven content.</CardContent>
-          </Card>
-        ))}
+
+      <section aria-labelledby="deck-heading" className="ponderis-rise space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="deck-heading" className="text-3xl">
+            Bench, cheapest takeover first
+          </h2>
+          <p className="text-sm text-muted-foreground">Default target: the weakest earning miner. Goal: top 5.</p>
+        </div>
+        <SubnetDeck items={deck} />
+      </section>
+
+      <LeafRule />
+
+      <section aria-labelledby="recent-heading" className="space-y-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="recent-heading" className="text-3xl">
+            Latest runs
+          </h2>
+          <Link href="/activity" className="text-sm text-gold underline decoration-gold/40 underline-offset-4 hover:decoration-gold">
+            Full history
+          </Link>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {recent.map((r) => {
+            const seed = findSubnet(r.netuid);
+            if (!seed) return null;
+            const s = summarize(sampleSnapshot(seed), {
+              target: r.target,
+              topN: r.topN,
+              params: { kappa: r.kappa, bondsPenalty: r.bondsPenalty },
+            });
+            return (
+              <Card key={r.id}>
+                <CardContent className="space-y-3 pt-5 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <Link
+                      href={`/subnets/${r.netuid}?k=${r.kappa}&bp=${r.bondsPenalty}&top=${r.topN}`}
+                      className="font-display text-xl hover:text-gold"
+                    >
+                      SN {r.netuid} at kappa {r.kappa.toFixed(2)}
+                    </Link>
+                    <Badge variant="secondary">top {r.topN}</Badge>
+                  </div>
+                  <p className="leading-relaxed text-muted-foreground">
+                    {s.price.coalition.length > 0
+                      ? `${s.price.coalition.length} validators, ${pct(s.price.shareOfTotal)} of stake, UID ${s.target} to rank ${s.price.newRank}.`
+                      : "No coalition reached the target rank."}{" "}
+                    {r.note}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {r.by}, block {blockLabel(s.block)}
+                  </p>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
       </section>
     </div>
   );
