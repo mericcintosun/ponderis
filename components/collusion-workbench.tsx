@@ -5,12 +5,79 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
+import type { AdapterMode } from "@/lib/adapter";
+import { CONNECT_TIMEOUT_MS, METADATA_TIMEOUT_MS, READ_TIMEOUT_MS } from "@/lib/config";
 import { defaultTarget, minerUids } from "@/lib/data/seed";
+import { ChainReadError, HINTS, type ErrorCode } from "@/lib/errors";
+import { liveResponseSchema } from "@/lib/schemas";
 import type { Snapshot } from "@/lib/types";
 import { cachedSnapshot, loadLiveSnapshot, saveSnapshot } from "@/lib/subtensor";
 import { blockLabel, pct, toInput } from "@/lib/summary";
 import { compareToChain, kappaSweep, priceCollusion, runEpoch } from "@/lib/yuma";
 import { cn } from "@/lib/utils";
+
+/** How long the workbench waits for the server live route before reading in the browser. */
+const SERVER_READ_TIMEOUT_MS = CONNECT_TIMEOUT_MS + METADATA_TIMEOUT_MS + READ_TIMEOUT_MS;
+
+/** Who produced the live snapshot on screen. "cache" is the last live read kept in this browser. */
+type Via = "server" | "browser" | "cache";
+
+type ServerRead = { ok: true; snapshot: Snapshot } | { ok: false; error: ErrorCode };
+
+/** Ask the Ponderis server for a live read. Never throws; every failure comes back as a code. */
+async function readViaServer(netuid: number): Promise<ServerRead> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), SERVER_READ_TIMEOUT_MS);
+  try {
+    const res = await fetch(`/api/subnets/${netuid}/live`, { signal: ctrl.signal, cache: "no-store" });
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      return { ok: false, error: "parse_failure" };
+    }
+    const parsed = liveResponseSchema.safeParse(body);
+    if (!parsed.success) return { ok: false, error: "parse_failure" };
+    if (!parsed.data.ok) return { ok: false, error: parsed.data.error };
+    return { ok: true, snapshot: parsed.data.data };
+  } catch {
+    return { ok: false, error: ctrl.signal.aborted ? "upstream_timeout" : "upstream_error" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Codes after which the browser read is worth trying. not_found would fail the same way. */
+function browserCanHelp(code: ErrorCode): boolean {
+  switch (code) {
+    case "not_configured":
+    case "upstream_timeout":
+    case "upstream_error":
+    case "parse_failure":
+      return true;
+    case "not_found":
+    case "invalid_input":
+      return false;
+  }
+}
+
+/** On-screen wording for a failed live read, chosen by code. */
+function failureText(code: ErrorCode): string {
+  switch (code) {
+    case "not_found":
+      return `${HINTS.not_found} Check the netuid on taostats.io/subnets.`;
+    case "upstream_timeout":
+      return "The public finney RPC did not answer in time, from the server or from your browser.";
+    case "upstream_error":
+      return "The public finney RPC refused the connection or the read, from the server and from your browser.";
+    case "parse_failure":
+      return HINTS.parse_failure;
+    case "not_configured":
+      return HINTS.not_configured;
+    case "invalid_input":
+      return HINTS.invalid_input;
+  }
+}
 
 export interface WorkbenchInitial {
   kappa?: number;
@@ -28,12 +95,15 @@ export function CollusionWorkbench({
   netuid,
   initial,
   initialSnapshot,
+  mode,
 }: {
   netuid: number;
   initial: WorkbenchInitial;
   initialSnapshot: Snapshot | null;
+  mode: AdapterMode;
 }) {
   const [snap, setSnap] = useState<Snapshot | null>(initialSnapshot);
+  const [via, setVia] = useState<Via | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [kappa, setKappa] = useState(initial.kappa ?? snap?.params.kappa ?? 0.5);
   const [bp, setBp] = useState(initial.bondsPenalty ?? snap?.params.bondsPenalty ?? 1);
@@ -44,23 +114,47 @@ export function CollusionWorkbench({
 
   const loadLive = useCallback(async () => {
     let steps = 0;
-    setStatus({ kind: "loading", step: "Opening the public finney RPC", n: 0 });
-    try {
-      const live = await loadLiveSnapshot(netuid, (step) => setStatus({ kind: "loading", step, n: ++steps }));
+    const apply = (live: Snapshot, from: Via) => {
       saveSnapshot(live);
       setSnap(live);
+      setVia(from);
       setKappa(live.params.kappa);
       setBp(live.params.bondsPenalty);
       setTarget(null);
       setStatus({ kind: "idle" });
-    } catch (e) {
-      const cached = cachedSnapshot(netuid);
-      if (cached) setSnap(cached);
-      setStatus({
-        kind: "error",
-        message: `${e instanceof Error ? e.message : String(e)}${cached ? ` Showing the last live read, block ${blockLabel(cached.block)}.` : ""}`,
-      });
+    };
+
+    // 1. The Ponderis server reads finney (ADAPTER_MODE=real).
+    setStatus({ kind: "loading", step: "Asking the Ponderis server to read finney", n: 0 });
+    const server = await readViaServer(netuid);
+    if (server.ok) {
+      apply(server.snapshot, "server");
+      return;
     }
+
+    // 2. Your browser reads finney over the same public RPC.
+    let code: ErrorCode = server.error;
+    if (browserCanHelp(code)) {
+      setStatus({ kind: "loading", step: "Reading finney from your browser", n: ++steps });
+      try {
+        const live = await loadLiveSnapshot(netuid, (step) => setStatus({ kind: "loading", step, n: ++steps }));
+        apply(live, "browser");
+        return;
+      } catch (e) {
+        code = e instanceof ChainReadError ? e.code : "upstream_error";
+      }
+    }
+
+    // 3. The last live read kept in this browser, else the bundled sample stays on screen.
+    const cached = cachedSnapshot(netuid);
+    if (cached) {
+      setSnap(cached);
+      setVia("cache");
+    }
+    setStatus({
+      kind: "error",
+      message: `${failureText(code)}${cached ? ` Showing the last live read, block ${blockLabel(cached.block)}.` : ""}`,
+    });
   }, [netuid]);
 
   useEffect(() => {
@@ -156,6 +250,24 @@ export function CollusionWorkbench({
           ) : null}
           {snap ? <span>Block {blockLabel(snap.block)}</span> : null}
           {snap?.endpoint ? <span className="truncate">via {snap.endpoint}</span> : null}
+        </div>
+        <div className="space-y-0.5 text-sm text-muted-foreground">
+          {snap ? (
+            <p>
+              {snap.source === "sample"
+                ? `Bundled sample, block ${blockLabel(snap.block)}: not live chain data.`
+                : via === "server"
+                  ? `Read by the Ponderis server from finney, block ${blockLabel(snap.block)}.`
+                  : via === "browser"
+                    ? `Read by your browser from finney, block ${blockLabel(snap.block)}.`
+                    : `Last live read kept in this browser, block ${blockLabel(snap.block)}: finney did not answer this time.`}
+            </p>
+          ) : null}
+          <p>
+            {mode === "real"
+              ? "Server adapter: live finney reader"
+              : "Server adapter: bundled samples (ADAPTER_MODE=fake)"}
+          </p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">

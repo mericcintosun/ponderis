@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CollusionWorkbench, type WorkbenchInitial } from "@/components/collusion-workbench";
-import { getAdapter } from "@/lib/adapter";
+import { adapterMode, getAdapter } from "@/lib/adapter";
 
 type Params = Promise<{ netuid: string }>;
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -48,7 +48,13 @@ export default async function SubnetPage({ params, searchParams }: { params: Par
         </Link>{" "}
         / SN {netuid}
       </nav>
-      <CollusionWorkbench key={netuid} netuid={netuid} initial={initial} initialSnapshot={initialSnapshot} />
+      <CollusionWorkbench
+        key={netuid}
+        netuid={netuid}
+        initial={initial}
+        initialSnapshot={initialSnapshot}
+        mode={adapterMode()}
+      />
     </div>
   );
 }
