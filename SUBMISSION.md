@@ -12,6 +12,10 @@ The form asks for a one-liner; this text is 183 characters.
 
 Ponderis replays Yuma Consensus on a live Bittensor subnet and prices how much validator stake it takes to push one miner into the top ranks. Drag kappa, watch the price move. No key.
 
+Longer description (if the form allows it):
+
+Ponderis turns incentive design review into a number: the share of validator stake a coalition needs to push a chosen miner into the top ranks, computed by a Yuma engine checked against the chain's own incentive vector. On SN 27 at block #9,624,542, that price is 47.9% of stake at kappa 0.50 and 67.1% at kappa 0.60, so a subnet owner can show what a kappa vote buys before it ships.
+
 ## 3. Selected track
 
 Developer Tools & Infrastructure
@@ -27,6 +31,10 @@ https://github.com/mericcintosun/ponderis
 https://ponderis.vercel.app
 
 Click "Price a collusion" in the rail. It opens SN 27 on live finney data: 2 validators with 47.9% of stake lift UID 255 from zero incentive to rank 2 at kappa 0.50; at kappa 0.60 it takes 3 validators with 67.1%. Bench subnets on the overview are labelled "Bundled sample"; live reads are labelled "Live read" with their block.
+
+<!-- PROOF:BEGIN demo-accuracy -->
+SN 27 at block #9,624,630: Spearman 1.000, L1 0.0000 against chain Incentive.
+<!-- PROOF:END demo-accuracy -->
 
 ## 6. Technical documentation
 
