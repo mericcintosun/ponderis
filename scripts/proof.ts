@@ -14,11 +14,12 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { readSnapshotWithRetry } from "../lib/chain/read-snapshot";
 import { DEMO_NETUID, PROOF_NETUIDS } from "../lib/config";
+import { minerUids } from "../lib/data/seed";
 import { ChainReadError, HINTS, toFailure } from "../lib/errors";
 import { netuidParamSchema, snapshotSchema } from "../lib/schemas";
-import { pct, summarize } from "../lib/summary";
+import { blockLabel, pct, summarize, toInput } from "../lib/summary";
 import type { Snapshot, SubnetSummary } from "../lib/types";
-import type { CollusionResult } from "../lib/yuma";
+import { compareToChain, runEpoch, type CollusionResult } from "../lib/yuma";
 
 // Eight netuids at 2 to 5 s each fit well inside this; the per-read guard below still
 // stops early when the RPC is slow, so the script never hangs.
@@ -32,6 +33,7 @@ const VITEST_TIMEOUT_MS = 60_000;
 
 const ROOT = process.cwd();
 const README = path.join(ROOT, "README.md");
+const SUBMISSION = path.join(ROOT, "SUBMISSION.md");
 const started = Date.now();
 const remaining = () => DEADLINE_MS - (Date.now() - started);
 
@@ -85,34 +87,52 @@ interface ScanRow {
   netuid: number;
   block: number;
   spearman: number;
+  l1: number;
+  /** UIDs where engine and chain incentive differ by more than 0.005 (lib/yuma.ts Accuracy). */
+  drifting: number;
   at50: SubnetSummary;
   at60: SubnetSummary;
   moves: boolean;
 }
 
-async function liveReadBlock(): Promise<{ body: string; summary: string; scanned: ScanRow[]; recorded: number[] }> {
+/** One row of the accuracy-summary table: scanned values, or the reason the read did not happen. */
+type AccuracyRow = { netuid: string; row: ScanRow | null; reason: string };
+
+async function liveReadBlock(): Promise<{
+  body: string;
+  summary: string;
+  scanned: ScanRow[];
+  recorded: number[];
+  accuracy: AccuracyRow[];
+}> {
   const netuids = PROOF_NETUIDS.split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   const header = [
-    "| netuid | block | UIDs | endpoint | read ms | Spearman | L1 | price at kappa 0.50 | price at kappa 0.60 | moves with kappa | engine ms |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| netuid | block | UIDs | endpoint | read ms | Spearman | L1 | drifting UIDs | price at kappa 0.50 | price at kappa 0.60 | moves with kappa | engine ms |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
-  const blanks = " | | | | | | | | | |";
+  // Ten empty cells after the netuid and the reason cell: twelve columns in all.
+  const blanks = " | | | | | | | | | | |";
   const rows: string[] = [];
   const scanned: ScanRow[] = [];
   const recorded: number[] = [];
+  const accuracy: AccuracyRow[] = [];
   let ok = 0;
 
   for (const raw of netuids) {
     const parsed = netuidParamSchema.safeParse(raw);
     if (!parsed.success) {
-      rows.push(`| ${cell(raw)} | Not run in this build: invalid_input, ${HINTS.invalid_input}${blanks}`);
+      const reason = `Not run in this build: invalid_input, ${HINTS.invalid_input}`;
+      rows.push(`| ${cell(raw)} | ${reason}${blanks}`);
+      accuracy.push({ netuid: cell(raw), row: null, reason });
       continue;
     }
     const netuid = parsed.data;
     if (remaining() < MIN_REMAINING_FOR_READ_MS) {
-      rows.push(`| ${netuid} | Not run in this build: the ${DEADLINE_MS / 1000} s proof deadline was reached before this read.${blanks}`);
+      const reason = `Not run in this build: the ${DEADLINE_MS / 1000} s proof deadline was reached before this read.`;
+      rows.push(`| ${netuid} | ${reason}${blanks}`);
+      accuracy.push({ netuid: String(netuid), row: null, reason });
       continue;
     }
     const t0 = Date.now();
@@ -124,15 +144,31 @@ async function liveReadBlock(): Promise<{ body: string; summary: string; scanned
       const at60 = summarize(snap, { params: { kappa: 0.6 } });
       const engineMs = Math.round(performance.now() - e0);
       const moves = movesWithKappa(at50.price, at60.price);
-      scanned.push({ netuid, block: snap.block, spearman: at50.spearman, at50, at60, moves });
+      // Same accuracy epoch summarize runs (chain's own hyperparameters), kept here for the drifting list.
+      const drifting = compareToChain(runEpoch(toInput(snap), snap.params).incentive, snap.chainIncentive, minerUids(snap))
+        .drifting.length;
+      const row: ScanRow = {
+        netuid,
+        block: snap.block,
+        spearman: at50.spearman,
+        l1: at50.l1,
+        drifting,
+        at50,
+        at60,
+        moves,
+      };
+      scanned.push(row);
+      accuracy.push({ netuid: String(netuid), row, reason: "" });
       if (recordSnapshot(snap)) recorded.push(netuid);
       rows.push(
-        `| ${netuid} | #${snap.block.toLocaleString("en-US")} | ${snap.n} | ${cell(snap.endpoint ?? "unknown")} | ${ms} | ${at50.spearman.toFixed(3)} | ${at50.l1.toFixed(4)} | ${cell(priceCell(at50.price))} | ${cell(priceCell(at60.price))} | ${moves ? "yes" : "no"} | ${engineMs} |`
+        `| ${netuid} | ${blockLabel(snap.block)} | ${snap.n} | ${cell(snap.endpoint ?? "unknown")} | ${ms} | ${at50.spearman.toFixed(3)} | ${at50.l1.toFixed(4)} | ${drifting} | ${cell(priceCell(at50.price))} | ${cell(priceCell(at60.price))} | ${moves ? "yes" : "no"} | ${engineMs} |`
       );
       ok++;
     } catch (e) {
       const f = toFailure(e);
-      rows.push(`| ${netuid} | Not run in this build: ${f.error}, ${f.hint}${blanks}`);
+      const reason = `Not run in this build: ${f.error}, ${f.hint}`;
+      rows.push(`| ${netuid} | ${reason}${blanks}`);
+      accuracy.push({ netuid: String(netuid), row: null, reason });
     }
   }
 
@@ -143,7 +179,41 @@ async function liveReadBlock(): Promise<{ body: string; summary: string; scanned
     ...header,
     ...rows,
   ].join("\n");
-  return { body, summary: `live-read: ${ok} of ${netuids.length} netuids read from finney`, scanned, recorded };
+  return { body, summary: `live-read: ${ok} of ${netuids.length} netuids read from finney`, scanned, recorded, accuracy };
+}
+
+/** The short accuracy table that sits under the Live line at the top of the README, plus the test count. */
+function accuracySummaryBlock(accuracy: AccuracyRow[], testsBody: string): { body: string; summary: string } {
+  const testsLine = testsBody.trim().split("\n")[0] ?? "Not run in this build: vitest could not be started.";
+  if (accuracy.length === 0) {
+    const line = "Not run in this build: no netuid was read from finney in this run.";
+    return { body: [line, "", testsLine].join("\n"), summary: `accuracy-summary: ${line}` };
+  }
+  const rows = accuracy.map(({ netuid, row, reason }) =>
+    row
+      ? `| ${row.netuid} | ${blockLabel(row.block)} | ${row.spearman.toFixed(3)} | ${row.l1.toFixed(4)} | ${row.drifting} |`
+      : `| ${netuid} | ${reason} | | | |`
+  );
+  const body = [
+    "Engine against chain `Incentive` on live finney reads by `npm run proof` (full table in [Proof](#proof)). Low Spearman rows stay in the table.",
+    "",
+    "| netuid | block | Spearman | L1 | drifting UIDs |",
+    "| --- | --- | --- | --- | --- |",
+    ...rows,
+    "",
+    testsLine,
+  ].join("\n");
+  const read = accuracy.filter((a) => a.row).length;
+  return { body, summary: `accuracy-summary: ${read} of ${accuracy.length} rows` };
+}
+
+/** One line for SUBMISSION.md section 5: the demo netuid's accuracy from this run. */
+function demoAccuracyBlock(scanned: ScanRow[]): { body: string; summary: string } {
+  const r = scanned.find((s) => s.netuid === DEMO_NETUID);
+  const line = r
+    ? `SN ${r.netuid} at block ${blockLabel(r.block)}: Spearman ${r.spearman.toFixed(3)}, L1 ${r.l1.toFixed(4)} against chain Incentive.`
+    : `Not run in this build: SN ${DEMO_NETUID} was not read from finney in this run.`;
+  return { body: line, summary: `demo-accuracy: ${line}` };
 }
 
 /** Name the first scanned netuid where the price exists at both kappas, moves, and the engine agrees with the chain. */
@@ -229,15 +299,21 @@ function writeBlock(readme: string, key: string, body: string): string {
   return `${readme.trimEnd()}\n\n${section}`;
 }
 
+/** Write a block only where its marker pair already exists; used for files without a "## Proof" section. */
+function writeExistingBlock(text: string, key: string, body: string): string {
+  return text.includes(BEGIN(key)) && text.includes(END(key)) ? writeBlock(text, key, body) : text;
+}
+
 async function main() {
-  let live: { body: string; summary: string; scanned: ScanRow[] };
+  let live: { body: string; summary: string; scanned: ScanRow[]; accuracy: AccuracyRow[] };
   try {
     live = await liveReadBlock();
   } catch (e) {
     const line = `Not run in this build: ${toFailure(e).error}, ${toFailure(e).hint}`;
-    live = { body: line, summary: `live-read: ${line}`, scanned: [] };
+    live = { body: line, summary: `live-read: ${line}`, scanned: [], accuracy: [] };
   }
   const demo = demoNetuidBlock(live.scanned);
+  const demoAcc = demoAccuracyBlock(live.scanned);
 
   let tests: { body: string; summary: string };
   try {
@@ -246,20 +322,32 @@ async function main() {
     const line = "Not run in this build: vitest could not be started.";
     tests = { body: line, summary: `engine-tests: ${line}` };
   }
+  const acc = accuracySummaryBlock(live.accuracy, tests.body);
 
   try {
     let readme = readFileSync(README, "utf8");
     readme = writeBlock(readme, "live-read", live.body);
     readme = writeBlock(readme, "demo-netuid", demo.body);
     readme = writeBlock(readme, "engine-tests", tests.body);
+    readme = writeBlock(readme, "accuracy-summary", acc.body);
     writeFileSync(README, readme);
   } catch {
     console.log("proof: README.md could not be updated");
   }
 
+  try {
+    let submission = readFileSync(SUBMISSION, "utf8");
+    submission = writeExistingBlock(submission, "demo-accuracy", demoAcc.body);
+    writeFileSync(SUBMISSION, submission);
+  } catch {
+    console.log("proof: SUBMISSION.md could not be updated");
+  }
+
   console.log(live.summary);
   console.log(demo.summary);
   console.log(tests.summary);
+  console.log(acc.summary);
+  console.log(demoAcc.summary);
 }
 
 main()
