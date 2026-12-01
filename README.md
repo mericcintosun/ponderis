@@ -30,7 +30,8 @@ One finding the tool surfaces right away: validators whose weights are older tha
 - `GET /api/subnets/<netuid>/live` returns the live snapshot JSON read by the server (`{ ok, data, source: "live", block }`), so any tool can curl it. It retries once on the archive node. Failures come back as `{ ok: false, error, hint }` with a typed code (`invalid_input`, `not_found`, `upstream_timeout`, `upstream_error`, `parse_failure`, `not_configured`).
 - Storage read from `SubtensorModule`: `SubnetworkN`, `Keys`, `TotalHotkeyAlpha`, `ValidatorPermit`, `LastUpdate`, `ActivityCutoff`, `Weights`, `Bonds`, `Incentive`, `Dividends`, `Kappa`, `BondsPenalty`, `BondsMovingAverage` (mechanism 0).
 - The engine (`lib/yuma.ts`) implements Yuma Consensus as described in the Bittensor consensus docs and the kappa and bonds penalty hyperparameter pages.
-- The last successful live read is cached in `localStorage`, so a slow RPC still shows a real block, labelled with its block number.
+- Fallback order in the workbench, each step labelled with its source and block: the server read (8 s budget), then the browser read, then the live read recorded by `npm run proof` in `public/snapshots/sn<netuid>.json`, then the last live read kept in this browser, then the bundled sample. The recorded file is fetched in parallel with the server read, so a real block is on screen within a second while the current block loads.
+- `GET /api/subnets/<netuid>/live` sends `Cache-Control: public, s-maxage=12, stale-while-revalidate=60` on success, so a repeat request is served by the CDN. Failures are `no-store`.
 
 Known limits, stated plainly: stake weight uses alpha stake only (the chain also adds root TAO times `tao_weight`); liquid alpha, Yuma 3 per-bond EMA, mechanisms above 0 and commit-reveal decryption are not implemented yet. On commit-reveal subnets the analysis uses the last revealed weights.
 
@@ -47,10 +48,22 @@ npm install
 npm run dev
 # open http://localhost:3000
 npm test         # Vitest: engine, decoder and schema cases in tests/
-npm run proof    # live finney reads plus the test count, written into the Proof section below
+npm run proof    # live finney reads plus the test count, written into the Proof section below,
+                 # and each read recorded to public/snapshots/sn<netuid>.json
+npm run demo:reset
 ```
 
 `npm run seed` writes `fixtures/bench.json`, every bench summary and run as plain JSON for diffing against Python `yuma-simulation`.
+
+**Storage:** there is no database, so there is nothing to migrate and no schema command exists. Server routes serve seed constants and live reads from memory. The only mutable state is this browser's saved runs and its last live read, kept in browser storage through `lib/store.ts`.
+
+### Demo reset
+
+```bash
+npm run demo:reset
+```
+
+It regenerates `fixtures/bench.json`, validates every recorded live read in `public/snapshots/` and prints which netuids have one, then prints the one browser step: open `/activity` and press "Clear this browser's runs". The chain needs no reset because Ponderis only reads it. Live numbers move with the block and the UI always names the block, so a repeatable walk-through compares bench samples and recorded reads, not live ones.
 
 No environment variables are required and no key exists. To point at your own node, copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUBTENSOR_RPC`. Set `ADAPTER_MODE=real` to have the server read finney live; `PROOF_NETUIDS` picks the netuids `npm run proof` reads.
 
@@ -59,7 +72,7 @@ Routes:
 - `/` overview: the bench as a throwable deck, cheapest takeover first
 - `/subnets` every bench subnet with filter and search, plus "read any netuid from finney"
 - `/subnets/[netuid]` the workbench: sliders, collusion price, engine accuracy, weight matrix, share and export
-- `/activity` saved runs, each recomputed by the engine on load
+- `/activity` runs saved in this browser with Share link, then the seeded runs, each recomputed by the engine on load
 
 ## What we would build next
 
@@ -76,19 +89,34 @@ Filled by `npm run proof`. Nothing here is typed by hand.
 Live reads:
 
 <!-- PROOF:BEGIN live-read -->
-Live reads by `npm run proof` at 2026-12-01 03:32 UTC. Spearman and L1 compare engine incentive with the chain's `Incentive` vector at the chain's own hyperparameters. Prices use the default target (a near-zero miner) and goal top 5.
+Live reads by `npm run proof` at 2026-12-01 03:43 UTC. Spearman and L1 compare engine incentive with the chain's `Incentive` vector at the chain's own hyperparameters. Prices use the default target (a near-zero miner) and goal top 5. "moves with kappa" is yes when the two prices differ. "engine ms" is the wall time of the two pricing runs. Each successful read is recorded to `public/snapshots/sn<netuid>.json` (recorded this run: SN 8, SN 19, SN 27, SN 1, SN 4, SN 9, SN 51, SN 64).
 
-| netuid | block | UIDs | endpoint | read ms | Spearman | L1 | price at kappa 0.50 | price at kappa 0.60 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | #9,624,321 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 4377 | 0.521 | 1.1153 | 83.0% (1 validator, UID 150 to rank 3) | 83.0% (1 validator, UID 150 to rank 3) |
-| 19 | #9,624,322 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1896 | 1.000 | 0.1124 | 1.3% (1 validator, UID 153 to rank 5) | 1.3% (1 validator, UID 153 to rank 5) |
-| 27 | #9,624,322 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1882 | 1.000 | 0.0000 | UID 255 already in top 5 | UID 255 already in top 5 |
+| netuid | block | UIDs | endpoint | read ms | Spearman | L1 | price at kappa 0.50 | price at kappa 0.60 | moves with kappa | engine ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 | #9,624,376 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 4369 | 0.521 | 1.1153 | 83.0% (1 validator, UID 150 to rank 3) | 83.0% (1 validator, UID 150 to rank 3) | no | 1089 |
+| 19 | #9,624,376 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1936 | 1.000 | 0.1124 | 55.3% (1 validator, UID 153 to rank 5) | 55.3% (1 validator, UID 153 to rank 5) | no | 873 |
+| 27 | #9,624,376 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1850 | 1.000 | 0.0000 | 47.9% (2 validators, UID 255 to rank 2) | 67.1% (3 validators, UID 255 to rank 2) | yes | 894 |
+| 1 | #9,624,377 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1895 | 1.000 | 0.0000 | UID 211 already in top 5 | UID 211 already in top 5 | no | 93 |
+| 4 | #9,624,377 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1989 | 1.000 | 0.0000 | UID 7 already in top 5 | UID 7 already in top 5 | no | 75 |
+| 9 | #9,624,377 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1771 | 1.000 | 0.0000 | UID 171 already in top 5 | UID 171 already in top 5 | no | 83 |
+| 51 | #9,624,377 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1885 | 0.929 | 0.0114 | 22.5% (1 validator, UID 32 to rank 5) | 22.5% (1 validator, UID 32 to rank 5) | no | 897 |
+| 64 | #9,624,377 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1772 | 1.000 | 0.0001 | 50.6% (1 validator, UID 110 to rank 5) | 50.6% (1 validator, UID 110 to rank 5) | no | 966 |
 <!-- PROOF:END live-read -->
+
+Demo netuid (the first scanned netuid where the price exists at kappa 0.50 and 0.60, moves between them, and Spearman is at least 0.95):
+
+<!-- PROOF:BEGIN demo-netuid -->
+Demo netuid: **SN 27** (block #9,624,376, Spearman 1.000).
+
+Target UID 255, goal top 5. At kappa 0.50, 2 validators with 47.9% of stake move it from rank 2 to rank 2. At kappa 0.60 it takes 3 validators with 67.1%.
+
+Open `/subnets/27?live=1&k=0.50&target=255&top=5` and drag kappa to 0.60.
+<!-- PROOF:END demo-netuid -->
 
 Engine tests:
 
 <!-- PROOF:BEGIN engine-tests -->
-20 of 20 tests passed (`npm test`, Vitest, files in `tests/`).
+21 of 21 tests passed (`npm test`, Vitest, files in `tests/`).
 <!-- PROOF:END engine-tests -->
 
 ## Prior work disclosure

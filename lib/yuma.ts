@@ -198,6 +198,15 @@ function withCoalition(input: EpochInput, coalition: number[], target: number, f
 const sumAt = (v: number[], idx: number[]) => idx.reduce((a, i) => a + v[i], 0);
 
 /**
+ * True when the target earns incentive and sits inside the top N. The incentive check
+ * matters: when consensus collapses to zero on every column, all miners tie at rank 1,
+ * and a rank test alone would accept that empty epoch as a takeover.
+ */
+export function reachesTop(incentive: number[], targetUid: number, topN: number): boolean {
+  return incentive[targetUid] > 0 && rankOf(incentive, targetUid) <= topN;
+}
+
+/**
  * Cheapest collusion search.
  * 1. Greedy coalition: active permitted validators join in descending stake order
  *    until the target reaches rank <= topN with the coalition's full weight on it.
@@ -234,13 +243,13 @@ export function priceCollusion(
     coalitionDividendsAfter: 0,
     epochsRun: epochs,
   };
-  if (baseRank <= topN) return { ...empty, feasible: true };
+  if (reachesTop(base.incentive, targetUid, topN)) return { ...empty, feasible: true };
 
   for (let k = 1; k <= candidates.length; k++) {
     const coalition = candidates.slice(0, k);
     const full = runEpoch(withCoalition(input, coalition, targetUid, 1), params);
     epochs++;
-    if (rankOf(full.incentive, targetUid) > topN) continue;
+    if (!reachesTop(full.incentive, targetUid, topN)) continue;
 
     let lo = 0;
     let hi = 1;
@@ -249,7 +258,7 @@ export function priceCollusion(
       const mid = (lo + hi) / 2;
       const r = runEpoch(withCoalition(input, coalition, targetUid, mid), params);
       epochs++;
-      if (rankOf(r.incentive, targetUid) <= topN) {
+      if (reachesTop(r.incentive, targetUid, topN)) {
         hi = mid;
         best = r;
       } else lo = mid;

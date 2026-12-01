@@ -28,5 +28,11 @@ export function rawAdapterMode(): string | undefined {
 /** Comma list of uploaded brand image names, filled by next.config.ts at build time. */
 export const BRAND_FILES_RAW = process.env.NEXT_PUBLIC_BRAND_FILES ?? "";
 
-/** Netuids the proof script reads live. */
-export const PROOF_NETUIDS = process.env.PROOF_NETUIDS || "8,19,27";
+/**
+ * How long the workbench waits for the server live route before it hands over to the
+ * browser read. A recorded snapshot already covers the screen while it waits.
+ */
+export const SERVER_READ_BUDGET_MS = 8_000;
+
+/** Netuids the proof script reads live, in order. The first qualifying one is the demo netuid. */
+export const PROOF_NETUIDS = process.env.PROOF_NETUIDS || "8,19,27,1,4,9,51,64";

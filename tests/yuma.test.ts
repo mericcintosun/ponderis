@@ -138,4 +138,50 @@ describe("priceCollusion", () => {
     // 0.75 >= 0.75
     expect(atSixty.shareOfTotal).toBeGreaterThanOrEqual(atHalf.shareOfTotal - 1e-12);
   });
+
+  it("does not accept a coalition when consensus collapses to zero", () => {
+    // Validators 0, 1, 2 with stake 0.45, 0.30, 0.25 (total 1). Miners 3, 4, 5.
+    // Everyone splits 0.5 / 0.5 over miners 3 and 4; miner 5 starts at rank 3. Goal: top 2.
+    const honest = [0, 0, 0, 0.5, 0.5, 0];
+    const zero = [0, 0, 0, 0, 0, 0];
+    const input: EpochInput = {
+      stake: [0.45, 0.3, 0.25, 0, 0, 0],
+      permit: [true, true, true, false, false, false],
+      active: [true, true, true, false, false, false],
+      weights: [honest, honest, honest, zero, zero, zero],
+      bondsPrev: null,
+    };
+    const atHalf = priceCollusion(input, params(0.5), 5, 2);
+    const atSixty = priceCollusion(input, params(0.6), 5, 2);
+
+    // Kappa 0.60, coalition {0} at full weight: col 5 sees (1, s0.45), 0.45 < 0.60, so 0.
+    // Cols 3 and 4 see (0.5, s0.30) and (0.5, s0.25), 0.55 < 0.60, so 0 as well.
+    // Every column has consensus 0 and incentive is all zero: every miner ties at rank 1.
+    // The old rank-only test accepted this with shareOfTotal 0.45. It must not.
+    const rerun = runEpoch(
+      {
+        ...input,
+        weights: [[0, 0, 0, 0, 0, 1], honest, honest, zero, zero, zero],
+      },
+      params(0.6)
+    );
+    expect(rerun.incentive.every((x) => x === 0)).toBe(true);
+    expect(atSixty.coalition).not.toEqual([0]);
+    expect(atSixty.shareOfTotal).not.toBeCloseTo(0.45, 6);
+
+    // Coalition {0, 1}: 0.75 >= 0.60 on col 5, so consensus f; cols 3 and 4 get (1 - f) * 0.5.
+    // Ranks: col 5 = 0.75 f, cols 3 and 4 = 0.5 (1 - f). Top 2 needs 0.75 f >= 0.5 (1 - f), f >= 0.4.
+    // Share of total = 0.75 / 1 = 0.75, and the target earns incentive.
+    expect(atSixty.coalition).toEqual([0, 1]);
+    expect(atSixty.shareOfTotal).toBeCloseTo(0.75, 12);
+    expect(atSixty.divertedWeight).toBeGreaterThan(0.39);
+
+    // Kappa 0.50: coalition {0} gives col 5 consensus 0 (0.45 < 0.50) while the honest 0.55
+    // keeps cols 3 and 4 at 0.5, so miner 5 stays at rank 3. Coalition {0, 1} wins at 0.75.
+    expect(atHalf.coalition).toEqual([0, 1]);
+    expect(atHalf.shareOfTotal).toBeCloseTo(0.75, 12);
+
+    // 0.75 >= 0.75: the price never falls as kappa rises.
+    expect(atSixty.shareOfTotal).toBeGreaterThanOrEqual(atHalf.shareOfTotal - 1e-12);
+  });
 });
