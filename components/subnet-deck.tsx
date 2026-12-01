@@ -199,12 +199,9 @@ export function SubnetDeck({ items }: { items: SubnetSummary[] }) {
             Engine against the chain vector: Spearman {current.spearman.toFixed(3)}, L1 error {current.l1.toFixed(4)}.
             {current.source === "sample" ? " Sample vectors are u16-rounded engine output; a live read scores against finney." : null}
           </p>
-          <Link
-            href={`/subnets/${current.netuid}`}
-            className="inline-block text-gold underline decoration-gold/40 underline-offset-4 hover:decoration-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Open the SN {current.netuid} workbench and move the sliders
-          </Link>
+          <Button asChild variant="ghost" size="sm" className="self-start px-0 text-foreground hover:bg-transparent hover:text-gold">
+            <Link href={`/subnets/${current.netuid}`}>Open SN {current.netuid}</Link>
+          </Button>
         </CardContent>
       </Card>
     </div>
