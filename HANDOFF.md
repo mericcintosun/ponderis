@@ -1,5 +1,41 @@
 # HANDOFF: Ponderis
 
+## Phase 1: walking skeleton on the adapter seam
+
+**Goal:** Phase 1 seams. DEMO.md contract, adapter seam (`ADAPTER_MODE=fake|real`), typed API stubs, tokens enforced, error, loading and empty surfaces. No new features.
+
+**Status:**
+- Slice 1 (contracts): done. `DEMO.md` (start route `/`, seven steps, each naming its route file) and `CLAUDE.md`.
+- Slice 2 (typed core and adapter): done. `lib/types.ts`, `lib/data/seed.ts`, `lib/data.ts` shim, `lib/adapter.ts`, `scripts/seed.ts`, `package.json` (`seed`, `tsx`), `.env.example`.
+- Slice 3 (API stubs): done. `app/api/subnets/route.ts`, `app/api/subnets/[netuid]/route.ts`, `app/api/runs/route.ts`.
+- Slice 4 (pages through the adapter): done. All four pages call `getAdapter()`. The workbench takes `initialSnapshot` and shows "No snapshot for SN n yet" with a live-read button when it is null.
+- Slice 5 (surfaces): done. Four `loading.tsx` files through `components/page-skeleton.tsx`, new `error.tsx` and `not-found.tsx`, title template `%s | Ponderis`, `overflow-x-auto` on the subnet table, the kappa staircase and the engine vs chain bars, OG colors moved to `lib/og-colors.ts`, README seed sentence and tech stack line.
+- Not verified by the agent: `npm install`, `npm run build`, `npm run seed`. The agent could not run commands.
+
+**Decisions:**
+- `ADAPTER_MODE=real` returns `fakeAdapter` until Phase 2 adds the server-side finney reader. Samples keep `source: "sample"`, so nothing is mislabelled as live.
+- `lib/data.ts` is a re-export shim (`export * from "./data/seed"; export type * from "./types";`). `lib/subtensor.ts` still imports `Snapshot` through it; left untouched to keep the live path byte-identical.
+- `lib/data/seed.ts`, `lib/summary.ts` and `lib/types.ts` use relative imports so `tsx scripts/seed.ts` works without path alias support.
+- `fixtures/bench.json` holds every bench summary with its commit-reveal flag, plus each run with its recomputed summary.
+- `app/api/subnets/[netuid]` returns 400 with `ok: false` for a non-integer or out-of-range netuid, and 404 with the spec's message when no sample exists.
+- Activity entries now carry a "Bundled sample" badge, since every seeded run is a sample.
+- `components/page-skeleton.tsx` is a small shared component so the four loading files stay one line each.
+- `lib/og-colors.ts` also holds the coral glow as an rgba string, so `app/opengraph-image.tsx` carries no raw color at all.
+
+**Failed attempts:** none.
+
+**Files changed:** DEMO.md, CLAUDE.md, HANDOFF.md, README.md, package.json, .env.example, .farm-commits.json, lib/types.ts, lib/data/seed.ts, lib/data.ts, lib/summary.ts, lib/adapter.ts, lib/og-colors.ts, scripts/seed.ts, app/api/subnets/route.ts, app/api/subnets/[netuid]/route.ts, app/api/runs/route.ts, app/page.tsx, app/subnets/page.tsx, app/subnets/[netuid]/page.tsx, app/activity/page.tsx, app/layout.tsx, app/error.tsx, app/not-found.tsx, app/loading.tsx, app/subnets/loading.tsx, app/subnets/[netuid]/loading.tsx, app/activity/loading.tsx, app/opengraph-image.tsx, components/collusion-workbench.tsx, components/subnet-table.tsx, components/page-skeleton.tsx.
+
+**Commands run:** none, the runner runs them.
+
+**Open questions:**
+- `fixtures/` is not in `.gitignore`. Should `fixtures/bench.json` be committed as the interop artifact, or regenerated on demand?
+- The rail CTA still points at `/subnets/8`. Should it follow the cheapest takeover on the bench instead?
+
+**Next best step:** Phase 2 adds the server-side real adapter, Vitest and `npm run proof`.
+
+---
+
 You are picking up a working Next.js scaffold. Read this file, then `IDENTITY.md`, then start on the Mission list in order. Keep `npm run build` green after every change.
 
 ## 1. Context
@@ -42,7 +78,7 @@ D3 conservatory palette, Instrument Serif (display) and Instrument Sans (body), 
 **File map:**
 - `lib/yuma.ts`: the engine. `runEpoch` (consensus, clipping, incentive, bonds, dividends), `compareToChain` (Spearman, L1, drifting UIDs), `priceCollusion` (greedy coalition plus binary search on diverted weight), `kappaSweep`. Real, pure, no I/O.
 - `lib/subtensor.ts`: REAL keyless finney reader. `loadLiveSnapshot(netuid, progress)` calls `@polkadot/api` against the public RPC with an archive fallback; `saveSnapshot` / `cachedSnapshot` keep the last live read in localStorage.
-- `lib/data.ts`: 12 bundled sample subnets (`subnets`), the seeded generator `sampleSnapshot`, `defaultTarget`, and 8 activity `runs`. The sample "chain incentive" is u16-rounded engine output and is labelled "Bundled sample" in the UI. This is the only mock, and it is a fallback, not a stand-in for the live path.
+- `lib/data/seed.ts` (re-exported by the `lib/data.ts` shim, read through `lib/adapter.ts`): 12 bundled sample subnets (`subnets`), the seeded generator `sampleSnapshot`, `defaultTarget`, and 8 activity `runs`. The sample "chain incentive" is u16-rounded engine output and is labelled "Bundled sample" in the UI. This is the only mock, and it is a fallback, not a stand-in for the live path.
 - `lib/summary.ts`: `summarize(snapshot)` turns a snapshot into the numbers cards and rows show.
 - `components/app-rail.tsx`: the persistent rail (mark, Overview / Subnets / Activity, the one CTA "Price a collusion"). Collapses to a sticky top bar plus bottom nav on mobile.
 - `components/subnet-deck.tsx`: K4 signature interaction 1.
