@@ -18,7 +18,7 @@ const words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "E
 /**
  * The SN 27 live read recorded by `npm run proof`, priced at the demo scenario (kappa 0.50,
  * target UID 255, top 5). Computed once per server process. Null when the file does not
- * parse or no coalition reaches the goal, and then the overview shows no recorded line.
+ * parse or no coalition reaches the goal, and then the overview falls back to the bench headline.
  */
 let recordedDemo: SubnetSummary | null | undefined;
 function recordedDemoSummary(): SubnetSummary | null {
@@ -52,39 +52,68 @@ export default async function Overview() {
       {/* Below lg: welcome, bench (the deck), then the scene. At lg the scene sits right of the welcome. */}
       <div className="grid gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section id="welcome" aria-label="Welcome" className="ponderis-rise-group scroll-mt-6 space-y-4 self-center">
-          <p className="text-sm text-muted-foreground">
-            {words[summaries.length] ?? summaries.length} subnets on the bench, priced by the Yuma engine on this page load
-          </p>
-          <h1 className="text-4xl leading-[1.08] md:text-6xl">
-            {cheapest ? (
-              <>
-                SN {cheapest.netuid} can be taken over with{" "}
-                <span className="text-primary">{pct(cheapest.price.shareOfTotal)}</span>{" "}
-                <span className="italic">of validator stake.</span>
-              </>
-            ) : (
-              <>No bench subnet can be taken over at its current kappa.</>
-            )}
-          </h1>
-          {cheapest ? (
-            <div>
-              <Badge variant="secondary">
-                {cheapest.source === "live" ? "Live read" : "Bundled sample"}, block {blockLabel(cheapest.block)}
-              </Badge>
-            </div>
-          ) : null}
+          {demo ? (
+            <>
+              {/* First number on the page: the SN 27 live read recorded by `npm run proof`, not a fresh read. */}
+              <div>
+                <Badge variant="secondary">Recorded live read, block {blockLabel(demo.block)}</Badge>
+              </div>
+              <h1 className="text-4xl leading-[1.08] md:text-6xl">
+                {demo.price.coalition.length} validator{demo.price.coalition.length === 1 ? "" : "s"} with{" "}
+                <span className="text-primary">{pct(demo.price.shareOfTotal)}</span>{" "}
+                <span className="italic">
+                  of stake lift SN {demo.netuid} UID {demo.target} into rank {demo.price.newRank}.
+                </span>
+              </h1>
+              <div>
+                <Badge variant={demo.spearman >= 0.95 ? "ok" : "warn"}>
+                  Spearman {demo.spearman.toFixed(3)} vs chain Incentive
+                </Badge>
+              </div>
+              <div>
+                {/* A link, not a filled button: the rail CTA stays the only primary action (IDENTITY L6). */}
+                <Button asChild variant="link">
+                  <Link href={DEMO_PATH}>Price a collusion on live SN 27</Link>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {words[summaries.length] ?? summaries.length} subnets on the bench, priced by the Yuma engine on this
+                page load
+              </p>
+              <h1 className="text-4xl leading-[1.08] md:text-6xl">
+                {cheapest ? (
+                  <>
+                    SN {cheapest.netuid} can be taken over with{" "}
+                    <span className="text-primary">{pct(cheapest.price.shareOfTotal)}</span>{" "}
+                    <span className="italic">of validator stake.</span>
+                  </>
+                ) : (
+                  <>No bench subnet can be taken over at its current kappa.</>
+                )}
+              </h1>
+              {cheapest ? (
+                <div>
+                  <Badge variant="secondary">
+                    {cheapest.source === "live" ? "Live read" : "Bundled sample"}, block {blockLabel(cheapest.block)}
+                  </Badge>
+                </div>
+              ) : null}
+            </>
+          )}
           <p className="max-w-[65ch] text-base leading-relaxed text-muted-foreground">
             Ponderis replays Yuma Consensus on each subnet and prices the smallest validator coalition that rigs its
             rankings, so throw the deck to compare.
           </p>
-          {demo ? (
+          {demo && cheapest ? (
             <p className="text-sm text-muted-foreground">
-              Recorded live read, block {blockLabel(demo.block)}: on SN {demo.netuid}, {demo.price.coalition.length}{" "}
-              validator{demo.price.coalition.length === 1 ? "" : "s"} with {pct(demo.price.shareOfTotal)} of stake lift
-              UID {demo.target} to rank {demo.price.newRank}.{" "}
-              <Button asChild variant="link" className="text-sm">
-                <Link href={DEMO_PATH}>Open it live</Link>
-              </Button>
+              Bench sample: SN {cheapest.netuid} can be taken over with {pct(cheapest.price.shareOfTotal)} of validator
+              stake.{" "}
+              <Badge variant="secondary">
+                {cheapest.source === "live" ? "Live read" : "Bundled sample"}, block {blockLabel(cheapest.block)}
+              </Badge>
             </p>
           ) : null}
         </section>
