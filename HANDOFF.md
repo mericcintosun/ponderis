@@ -1,5 +1,66 @@
 # HANDOFF: Ponderis
 
+## Phase 6: first jury fixes
+
+**Goal:** apply the first judge panel's fix list and nothing else. On `/`, the headline number carries a "Bundled sample, block #N" badge, and one line under it gives the recorded SN 27 live read with a link into DEMO step 5.
+
+**Status per slice:**
+- Slice 1 (rank 1, mechanism designers): done. README `## For mechanism designers` after `## The solution`: three steps, active stake in two sentences, and the greedy coalition stated as an upper bound on the cheapest collusion. SUBMISSION.md section 2 has the "Longer description (if the form allows it)" paragraph (two sentences).
+- Slice 2 (rank 2, accuracy table): done, not run. `scripts/proof.ts`: `drifting UIDs` column in `live-read` (12 columns, `blanks` now 10 empty cells), new `accuracy-summary` README block (netuid, block, Spearman, L1, drifting UIDs, then the first line of the `engine-tests` result), new `demo-accuracy` block written into SUBMISSION.md through `writeBlock` (guarded by `writeExistingBlock`, so SUBMISSION.md never grows a "## Proof" section). README seeded under the Live line with the eight existing `live-read` values (no drifting column yet) plus "30 of 30 tests passed (`npm test`)". SUBMISSION.md section 5 seeded with "SN 27 at block #9,624,542: Spearman 1.000, L1 0.0000 against chain Incentive."
+- Slice 3 (rank 4, limits, curl, signature): done. `### Known limits` under "Try it in 60 seconds" with five bullets, each saying what the "N drifting UIDs" badge then counts, SN 8 (Spearman 0.521) named as the live case. The old "Known limits, stated plainly" sentence is deleted. "How it uses Bittensor" has the curl line, the shortened 200 JSON, the 503 `not_configured` JSON with the hint copied from `lib/errors.ts` `HINTS`, and a 10-line `ts` block with the `runEpoch` and `priceCollusion` signatures and every field of `EpochParams`, `EpochInput`, `EpochResult` and `CollusionResult` copied from `lib/yuma.ts`.
+- Slice 4 (rank 5, landing): done, not built. `app/page.tsx`: secondary `Badge` under the h1 (h1 unchanged), and a muted `<p>` under the body sentence built from `import recorded from "@/public/snapshots/sn27.json"`, `snapshotSchema.safeParse`, then `summarize(parsed.data, { target: 255, topN: 5, params: { kappa: 0.5 } })`, with a `Button asChild variant="link"` "Open it live" to `DEMO_PATH`. It renders nothing when the parse fails or the coalition is empty. DEMO.md step 1 updated.
+- Slice 5 (rank 6, README top): done except the screenshot. "Who it's for: a subnet owner about to vote on kappa." under `# Ponderis`; the first "Try it in 60 seconds" bullet now starts with clicking "Price a collusion" in the left rail, the deck as a second clause.
+
+**Decisions:**
+- `live=1` correction: the panel's link `/subnets/27?k=0.60&bp=1&top=5&target=255` opens the SN 27 bench sample, whose numbers differ. README uses `/subnets/27?live=1&k=0.60&bp=1&top=5&target=255` and the 0.50 baseline `/subnets/27?live=1&k=0.50&bp=1&top=5&target=255`.
+- bp=1 does not change the gauge: in `runEpoch` the incentive never reads `bondsPenalty`, only the bonds do.
+- The recorded SN 27 summary is computed once per server process (`recordedDemoSummary` in `app/page.tsx`), because one `priceCollusion` on 256 UIDs takes about 450 ms.
+- The "Open it live" link keeps the default button size (44 px below md), like "Full history", rather than an inline height override.
+- The line says "Recorded live read", because the file is a recording from `npm run proof` at block #9,624,542.
+- `accuracy-summary` copies only the first line of the `engine-tests` body, so a long "Not run" reason stays one line.
+- Ask-first items, all answered no this phase: no new dependency, route, env variable, schema change or `lib/yuma.ts` math change was made.
+
+**Failed attempts:** none.
+
+**Files changed:** README.md, SUBMISSION.md, scripts/proof.ts, app/page.tsx, DEMO.md, HANDOFF.md, .farm-commits.json.
+
+**Commands run:** none that build, test or run the app; the agent has no build shell. One read-only file peek (the first 600 characters of `public/snapshots/sn27.json`, plus `tsconfig.json`).
+
+**Unverified (runner):**
+- `npm run build`: the 1 to 2 MB JSON import in `app/page.tsx` type-checks and bundles into the server output only (`app/page.tsx` is a server component).
+- `npm test` stays at 30 of 30 (no test file changed).
+- `npm run proof` rewrites `live-read` with the drifting column, `accuracy-summary` with the drifting column, and `demo-accuracy` in SUBMISSION.md.
+- After the redeploy: `/` shows the badge and the recorded line; "Open it live" opens the SN 27 workbench; `curl https://ponderis.vercel.app/api/subnets/27/live` matches one of the two README shapes.
+
+**Open questions:**
+- Root TAO stake times `TaoWeight`, Yuma 3, liquid alpha: still waiting on approval before any `lib/yuma.ts` math change.
+- `lib/config.ts` comment above `DEMO_NETUID` still names block #9,624,376; harmless, left for a later phase.
+
+**Next best step:** runner build plus `npm run proof`, then the second jury round after the farm regenerates the deck for rank 3.
+
+**couldNotVerify answers, with file evidence:**
+- Spearman and L1: already in README Proof (`live-read` block) and now in `accuracy-summary` near the top of README.md.
+- Recharts and lz-string: not in `package.json`; Grep finds no claim about either in README.md, SUBMISSION.md, `app/` or `components/`.
+- Test count: README `engine-tests` block ("30 of 30 tests passed"), copied into `accuracy-summary`.
+- Greedy optimality: stated as an upper bound in README `## For mechanism designers` (slice 1).
+- Bench labels are invented sample workloads (`lib/data/seed.ts:21-32`), now badged "Bundled sample, block #N" on `/`.
+- Live route latency and the production adapter mode: runner checks.
+- Checkpoint #1 and #2 submissions: builder.
+- Track weighting: outside the repo.
+
+**Manual checklist for the builder:**
+- [ ] Save a PNG of `/subnets/27?live=1&k=0.60&target=255&top=5` as `docs/workbench-k060.png` and reference it in README under the title (rank 6). README carries no image placeholder until then.
+- [ ] Confirm the Checkpoint #1 (6 Dec 2026) and Checkpoint #2 (22 Dec 2026) submissions.
+
+**Fix ledger:**
+- applied: rank 1 (README.md, SUBMISSION.md); rank 2 (scripts/proof.ts, README.md, SUBMISSION.md); rank 4 (README.md); rank 5 (app/page.tsx, DEMO.md); rank 6 (README.md, without the screenshot)
+- declined: none
+- could-not-verify: the rank 6 screenshot (builder checklist above); the live route's 503 or 200 state in production (runner curl)
+- handled by the farm: rank 3, deck slide 4: "\"Open SN 56 workbench\" ve \"Watch: bonds penalty slider moves price\" satırlarını sil. Yerine şunları yaz: \"Click 'Price a collusion': live SN 27, block N\", \"2 validators, 47.9% lift UID 255 to rank 2\", \"Drag kappa 0.50 to 0.60: price jumps to 67.1%\"."
+- left to the builder: none from the panel; the demo video stays the builder's own recording
+
+---
+
 ## QA round 1: live-site crawl fixes
 
 - **pageerror "Octal escape sequences are not allowed in template strings"** on `/subnets/27?live=1`. Root cause: `@scure/sr25519` (pulled into the browser live read by `@polkadot/util-crypto`) writes `` `proving${'\0'}0` ``. Next's SWC minifier folds that into `` `proving\00` ``, which is illegal in a template literal, so the whole polkadot chunk failed to parse and the browser read of finney could never start. Fix: `build/octal-safe-loader.cjs`, wired in `next.config.ts` (`webpack` rule on `@scure/sr25519` and `@polkadot/util-crypto`), rewrites that one expression into `"proving" + String.fromCharCode(0) + String.fromCharCode(48)` (the same bytes). Check after a build: no chunk under `.next/static/chunks` should match `` proving\00` ``.
