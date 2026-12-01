@@ -1,5 +1,15 @@
 # HANDOFF: Ponderis
 
+## QA round 1: live-site crawl fixes
+
+- **pageerror "Octal escape sequences are not allowed in template strings"** on `/subnets/27?live=1`. Root cause: `@scure/sr25519` (pulled into the browser live read by `@polkadot/util-crypto`) writes `` `proving${'\0'}0` ``. Next's SWC minifier folds that into `` `proving\00` ``, which is illegal in a template literal, so the whole polkadot chunk failed to parse and the browser read of finney could never start. Fix: `build/octal-safe-loader.cjs`, wired in `next.config.ts` (`webpack` rule on `@scure/sr25519` and `@polkadot/util-crypto`), rewrites that one expression into `"proving" + String.fromCharCode(0) + String.fromCharCode(48)` (the same bytes). Check after a build: no chunk under `.next/static/chunks` should match `` proving\00` ``.
+- **request 503 on `/api/subnets/27/live`** and its console line. Root cause: with `ADAPTER_MODE=fake` the route can only answer `not_configured` (503), and the workbench asked it anyway. Fix: `components/collusion-workbench.tsx` asks the server only when `mode === "real"` and otherwise goes straight to the browser read. The route itself is unchanged and still returns 503 to direct callers in fake mode.
+- **visible "Try again"**. Root cause: the two causes above made every live read fail, and the red alert card was shown even though a recorded or bundled snapshot stayed usable. Fix: when a labelled snapshot is on screen, a failed read is now one muted line with a "Read finney again" link and a `console.warn`. The alert card is kept only when there is nothing on screen to price.
+
+### QA: external findings
+
+None this round. If the public finney RPC itself refuses a browser read, the workbench says so in the muted line and keeps the recorded read from `public/snapshots/`.
+
 ## Phase 5: the conservatory pass: rail awareness, magnetic CTA, scene family, submission package
 
 **Goal:** a judge opening https://ponderis.vercel.app cold sees a finished product in 10 seconds: a one-sentence welcome with the deck above the 390 px fold, a rail that tracks the overview sections, a rail CTA that leans toward the pointer, a scene on every route, and README plus SUBMISSION.md ready to paste.
