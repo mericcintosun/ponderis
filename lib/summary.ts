@@ -1,23 +1,9 @@
-import { defaultTarget, minerUids, type Snapshot } from "@/lib/data";
-import { compareToChain, priceCollusion, runEpoch, type CollusionResult, type EpochParams } from "@/lib/yuma";
+// Relative imports so `tsx scripts/seed.ts` can load this module without path aliases.
+import { defaultTarget, minerUids } from "./data/seed";
+import type { Snapshot, SubnetSummary } from "./types";
+import { compareToChain, priceCollusion, runEpoch, type EpochParams } from "./yuma";
 
-export interface SubnetSummary {
-  netuid: number;
-  label: string;
-  source: Snapshot["source"];
-  block: number;
-  validators: number;
-  idleValidators: number;
-  miners: number;
-  kappa: number;
-  bondsPenalty: number;
-  idleStakeShare: number;
-  l1: number;
-  spearman: number;
-  target: number;
-  topN: number;
-  price: CollusionResult;
-}
+export type { SubnetSummary } from "./types";
 
 export const toInput = (s: Snapshot) => ({
   stake: s.stake,
