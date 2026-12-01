@@ -126,24 +126,24 @@ Filled by `npm run proof`. Nothing here is typed by hand.
 Live reads:
 
 <!-- PROOF:BEGIN live-read -->
-Live reads by `npm run proof` at 2026-12-01 04:12 UTC. Spearman and L1 compare engine incentive with the chain's `Incentive` vector at the chain's own hyperparameters. Prices use the default target (a near-zero miner) and goal top 5. "moves with kappa" is yes when the two prices differ. "engine ms" is the wall time of the two pricing runs. Each successful read is recorded to `public/snapshots/sn<netuid>.json` (recorded this run: SN 8, SN 19, SN 27, SN 1, SN 4, SN 9, SN 51, SN 64).
+Live reads by `npm run proof` at 2026-12-01 04:16 UTC. Spearman and L1 compare engine incentive with the chain's `Incentive` vector at the chain's own hyperparameters. Prices use the default target (a near-zero miner) and goal top 5. "moves with kappa" is yes when the two prices differ. "engine ms" is the wall time of the two pricing runs. Each successful read is recorded to `public/snapshots/sn<netuid>.json` (recorded this run: SN 8, SN 19, SN 27, SN 1, SN 4, SN 9, SN 51, SN 64).
 
 | netuid | block | UIDs | endpoint | read ms | Spearman | L1 | price at kappa 0.50 | price at kappa 0.60 | moves with kappa | engine ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | #9,624,521 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 4154 | 0.521 | 1.1153 | 83.0% (1 validator, UID 150 to rank 3) | 83.0% (1 validator, UID 150 to rank 3) | no | 1032 |
-| 19 | #9,624,522 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1891 | 1.000 | 0.1124 | 55.3% (1 validator, UID 153 to rank 5) | 55.3% (1 validator, UID 153 to rank 5) | no | 931 |
-| 27 | #9,624,522 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1839 | 1.000 | 0.0000 | 47.9% (2 validators, UID 255 to rank 2) | 67.1% (3 validators, UID 255 to rank 2) | yes | 977 |
-| 1 | #9,624,522 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1785 | 1.000 | 0.0000 | UID 211 already in top 5 | UID 211 already in top 5 | no | 132 |
-| 4 | #9,624,522 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1823 | 1.000 | 0.0000 | UID 7 already in top 5 | UID 7 already in top 5 | no | 80 |
-| 9 | #9,624,522 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1747 | 1.000 | 0.0000 | UID 171 already in top 5 | UID 171 already in top 5 | no | 83 |
-| 51 | #9,624,523 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1826 | 0.929 | 0.0114 | 22.5% (1 validator, UID 32 to rank 5) | 22.5% (1 validator, UID 32 to rank 5) | no | 912 |
-| 64 | #9,624,523 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1745 | 1.000 | 0.0119 | 50.6% (1 validator, UID 110 to rank 5) | 50.6% (1 validator, UID 110 to rank 5) | no | 834 |
+| 8 | #9,624,542 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 4197 | 0.521 | 1.1153 | 83.0% (1 validator, UID 150 to rank 3) | 83.0% (1 validator, UID 150 to rank 3) | no | 1014 |
+| 19 | #9,624,542 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1996 | 1.000 | 0.1124 | 55.3% (1 validator, UID 153 to rank 5) | 55.3% (1 validator, UID 153 to rank 5) | no | 974 |
+| 27 | #9,624,542 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1890 | 1.000 | 0.0000 | 47.9% (2 validators, UID 255 to rank 2) | 67.1% (3 validators, UID 255 to rank 2) | yes | 929 |
+| 1 | #9,624,542 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1836 | 1.000 | 0.0000 | UID 211 already in top 5 | UID 211 already in top 5 | no | 82 |
+| 4 | #9,624,543 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1779 | 1.000 | 0.0000 | UID 7 already in top 5 | UID 7 already in top 5 | no | 88 |
+| 9 | #9,624,543 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1842 | 1.000 | 0.0000 | UID 171 already in top 5 | UID 171 already in top 5 | no | 75 |
+| 51 | #9,624,543 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1774 | 0.929 | 0.0114 | 22.5% (1 validator, UID 32 to rank 5) | 22.5% (1 validator, UID 32 to rank 5) | no | 879 |
+| 64 | #9,624,543 | 256 | wss://entrypoint-finney.opentensor.ai:443 | 1734 | 1.000 | 0.0119 | 50.6% (1 validator, UID 110 to rank 5) | 50.6% (1 validator, UID 110 to rank 5) | no | 922 |
 <!-- PROOF:END live-read -->
 
 Demo netuid (the first scanned netuid where the price exists at kappa 0.50 and 0.60, moves between them, and Spearman is at least 0.95):
 
 <!-- PROOF:BEGIN demo-netuid -->
-Demo netuid: **SN 27** (block #9,624,522, Spearman 1.000).
+Demo netuid: **SN 27** (block #9,624,542, Spearman 1.000).
 
 Target UID 255, goal top 5. At kappa 0.50, 2 validators with 47.9% of stake move it from zero incentive to rank 2. At kappa 0.60 it takes 3 validators with 67.1%.
 
