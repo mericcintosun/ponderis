@@ -15,6 +15,9 @@ const brandFiles = fs.existsSync(brandDir)
 
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_BRAND_FILES: brandFiles.join(",") },
+  // The server live read (app/api/subnets/[netuid]/live) loads @polkadot/api from
+  // node_modules at runtime instead of bundling it, which keeps its wasm crypto intact.
+  serverExternalPackages: ["@polkadot/api"],
 };
 
 export default nextConfig;

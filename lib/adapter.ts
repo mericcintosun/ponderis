@@ -1,19 +1,25 @@
 // The adapter seam. Every page and API route reads data through getAdapter(), never
-// from sample literals. ADAPTER_MODE picks the implementation:
+// from sample literals. ADAPTER_MODE picks the implementation, and adapterMode() below
+// is the only place in the codebase that branches on it:
 //   fake (default): bundled samples from lib/data/seed.ts, labelled source "sample".
-//   real: Phase 2 adds the server-side finney reader here. Until then "real" also
-//         returns fakeAdapter, and since samples keep source "sample", nothing is
-//         mislabelled as live.
-// The browser live read (lib/subtensor.ts) is separate and stays real in every mode.
+//         readLive reports not_configured, and the workbench reads finney in the browser.
+//   real: lib/adapter.real.ts. readLive reads finney on the server; the list, snapshot
+//         and run methods still serve the labelled bench samples (see HANDOFF.md).
+// The browser live read (lib/subtensor.ts) stays available in every mode.
 
+import { realAdapter } from "./adapter.real";
+import { rawAdapterMode } from "./config";
 import { findSubnet, runs, sampleSnapshot, subnets } from "./data/seed";
+import { HINTS } from "./errors";
 import { summarize } from "./summary";
-import type { RunEntry, Snapshot, SubnetListItem } from "./types";
+import type { LiveRead, RunEntry, Snapshot, SubnetListItem } from "./types";
 
 export interface PonderisAdapter {
   listSubnets(): Promise<SubnetListItem[]>;
   getSnapshot(netuid: number): Promise<Snapshot | null>;
   listRuns(): Promise<RunEntry[]>;
+  /** Read the subnet live from finney on the server, or say why not. Never throws. */
+  readLive(netuid: number): Promise<LiveRead>;
 }
 
 export const fakeAdapter: PonderisAdapter = {
@@ -36,19 +42,17 @@ export const fakeAdapter: PonderisAdapter = {
       return [{ run, summary }];
     });
   },
+  async readLive() {
+    return { ok: false, error: "not_configured", hint: HINTS.not_configured };
+  },
 };
 
 export type AdapterMode = "fake" | "real";
 
 export function adapterMode(): AdapterMode {
-  return process.env.ADAPTER_MODE === "real" ? "real" : "fake";
+  return rawAdapterMode() === "real" ? "real" : "fake";
 }
 
 export function getAdapter(): PonderisAdapter {
-  if (adapterMode() === "real") {
-    // Phase 2 adds the server-side finney reader. Until then real mode serves the
-    // labelled samples so every route keeps working.
-    return fakeAdapter;
-  }
-  return fakeAdapter;
+  return adapterMode() === "real" ? realAdapter : fakeAdapter;
 }
