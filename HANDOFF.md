@@ -1,5 +1,68 @@
 # HANDOFF: Ponderis
 
+## Phase 3: demo path on real finney data, with recorded fallbacks
+
+**Goal:** DEMO.md steps 2 to 7 run on live finney data, fall back to a real recorded read labelled with its block, then to the bundled sample, and no step waits more than 5 s for something to show.
+
+**Status:**
+- Slice 1 (a wow path that can be true): done, not run. `reachesTop(incentive, targetUid, topN)` in `lib/yuma.ts` (`incentive[target] > 0 && rankOf(...) <= topN`), used for the base early return, the greedy loop and the binary search. No other engine math changed. Regression test `"does not accept a coalition when consensus collapses to zero"` in `tests/yuma.test.ts` (stakes 0.45 / 0.30 / 0.25, top 2; hand-worked: kappa 0.60 now gives coalition {0, 1} at 0.75, not {0} at 0.45; kappa 0.50 gives 0.75). `PROOF_NETUIDS` default is `8,19,27,1,4,9,51,64`. Proof table gains `moves with kappa` and `engine ms` (`performance.now()` around the two `summarize` calls). New marker pair `demo-netuid` in `scripts/proof.ts` and README, with a placeholder line until the runner runs `npm run proof`.
+- Slice 2 (recorded snapshots, 5 s ceiling): done, not run. `scripts/proof.ts` validates each successful read with `snapshotSchema` and writes `public/snapshots/sn<n>.json`; failed reads write nothing. Workbench: `readRecorded` (5 s budget, null on 404, parse failure or a netuid mismatch), `Via` gains `"recorded"`, the recorded fetch starts in parallel with `readViaServer` inside the one `loadLive`, shows at once, and is replaced by the live result. `SERVER_READ_BUDGET_MS = 8000` in `lib/config.ts` replaces the 60 s sum. Live route sends `public, s-maxage=12, stale-while-revalidate=60` on success and `no-store` on failure; still `netuidParamSchema` first and `toFailure` inside the adapter.
+- Slice 3 (browser store, saved runs, write guard): done. `lib/store.ts` is the only file touching `localStorage` (`saveSnapshot`, `cachedSnapshot` now schema-validated, `saveRun`, `listSavedRuns`, `clearPonderisStorage`, `runKey`). `lib/subtensor.ts` re-exports the two snapshot functions. `SavedRun` in `lib/types.ts`. Share link saves the run; the button is `disabled={!snap || saving}`. URL sync: one `history.replaceState` effect writes `k`, `bp`, `top`, `target`, `live` from the deferred values through the same `scenarioUrl` helper Share uses. `/activity` renders `components/saved-runs.tsx` ("Saved in this browser", source badge, "Clear this browser's runs") above the seeded runs.
+- Slice 4 (state triad, images): done. `components/error-state.tsx` and `components/empty-state.tsx` are new and wired as in the table below. `SceneSlot` uses `next/image` (`unoptimized` for the SVG path).
+- Slice 5 (reset, docs, contract): done, not run. `scripts/demo-reset.ts`, `npm run demo:reset`, `writeBench()` exported from `scripts/seed.ts` (its own console line runs only when invoked as `seed.ts`). README: Storage line, Demo reset section, fallback order, CDN caching line, demo-netuid block. DEMO.md steps 3, 5, 6, 7 and Data honesty updated.
+
+**Decisions:**
+- Persistence row: **none on the server.** Seed constants and in-memory data serve every server route. The only mutable state is one browser's saved runs plus its last live snapshot per netuid, in `localStorage` behind `lib/store.ts` (key prefix `ponderis.`). Rejected: KV (no multi-user need, and it would break "no key"); Postgres (nothing is filtered or joined); on-chain (the tool only reads the chain).
+- Wallet: not applicable. There is no wallet stack (no wagmi, viem, Stellar or Anchor dependency in `package.json`), so the wallet state machine does not apply.
+- Chain reset is a no-op: Ponderis only reads finney. Live numbers change with the block and the UI always names the block. A deterministic demo cycle compares bench samples and recorded snapshots, not live reads.
+- Idempotency: `saveRun` dedupes through `runKey` (`sn|block|k|bp|top|target`, kappa and bonds penalty to 2 decimals), replaces the old entry and keeps 20. No API route writes anything, so server idempotency does not apply.
+- Slider seeding: the first chain snapshot shown (recorded or live) sets kappa, bonds penalty and target from the chain unless the URL set them. Later snapshots never reset the sliders. Before this phase, a live load always reset kappa and target, so a shared `?live=1&k=0.60` link lost its kappa once the live read arrived; that broke DEMO step 6.
+- A `loadId` ref makes a newer `loadLive` call win over a slower older one (Retry while a read is in flight).
+- The target is re-checked against the snapshot's miner list, so a URL or recorded target that is not a miner on the live snapshot falls back to the default target.
+- The URL keeps `live=1` while a page opened with `live=1` still shows a sample, so a reload asks finney again.
+- Recorded files are the full snapshot JSON, not rounded. A 256-UID file with weights and bonds is likely 1 to 2 MB uncompressed (Vercel serves it compressed). Rounding would change engine output, so it was not done.
+- Precompute shortcut: the recorded snapshot is the precomputed answer for the 5 s ceiling. If the server read and the browser read are both slow, the recorded read is already on screen, labelled with its block.
+- `EmptyState` takes an optional `onAction` for client callers (workbench retry, subnet table "Clear the search"); its link always keeps a real `href`, so server HTML works with JavaScript off.
+- `readViaServer` no longer passes `cache: "no-store"`: that mode adds a `no-cache` request header, which could keep the CDN from answering a repeat click. The browser does not keep the reply because the route sends no `max-age`.
+- Proof deadline raised from 110 s to 150 s for 8 netuids. The per-read guard still stops reads when less than 40 s remain.
+
+**Route triad map:**
+
+| Route | Skeleton | ErrorState | EmptyState |
+| --- | --- | --- | --- |
+| `/` | `app/loading.tsx` | `app/error.tsx` | `app/page.tsx` |
+| `/subnets` | `app/subnets/loading.tsx` | `app/error.tsx` | `components/subnet-table.tsx` |
+| `/subnets/[netuid]` | `app/subnets/[netuid]/loading.tsx` | workbench | workbench |
+| `/activity` | `app/activity/loading.tsx` | `app/error.tsx` | `app/activity/page.tsx` and `saved-runs.tsx` |
+
+**Demo steps, real path and fallback:**
+- Step 1: `app/page.tsx`, bench samples (expected, no live path).
+- Steps 2 to 6: `components/collusion-workbench.tsx`, all inside `loadLive`: `readViaServer`, then `loadLiveSnapshot`, then `readRecorded`, then `cachedSnapshot`, then `initialSnapshot` (bundled sample).
+- Step 7: `app/activity/page.tsx` plus `components/saved-runs.tsx`.
+
+**Failed attempts:** none. No command was run, so build, test and runtime errors are still possible.
+
+**Files changed:** lib/yuma.ts, tests/yuma.test.ts, scripts/proof.ts, lib/config.ts, .env.example, lib/store.ts (new), lib/subtensor.ts, lib/types.ts, components/collusion-workbench.tsx, components/saved-runs.tsx (new), components/error-state.tsx (new), components/empty-state.tsx (new), components/subnet-table.tsx, components/scene-slot.tsx, app/api/subnets/[netuid]/live/route.ts, app/activity/page.tsx, app/page.tsx, app/error.tsx, scripts/seed.ts, scripts/demo-reset.ts (new), package.json, README.md, DEMO.md, HANDOFF.md, .farm-commits.json (new).
+
+**Commands run:** none, the runner runs them. Test commands: `npm test`, `npm run proof`, `npm run demo:reset`.
+
+**Unverified (needs a command or a browser):**
+- `npm run build` and `npm test` (including the new regression case) have not been run.
+- Whether any scanned netuid qualifies for `demo-netuid`. If none does, the human picks the demo netuid before Phase 4.
+- Whether Next 15's `history.replaceState` integration triggers any extra render on the workbench route (it should only update the router's URL state).
+- The recorded snapshot file size and its load time on a cold Vercel edge.
+- Commits 2 and 3 in `.farm-commits.json` import files that land in commit 4 (`error-state`, `empty-state`), so those intermediate commits do not build on their own; the closing state does.
+
+**Open questions:**
+- SN 8 accuracy (Spearman 0.521, L1 1.1153 at block #9,624,321): Yuma 3, liquid alpha or root stake. Phase 4/5, not this phase.
+- Root TAO stake times `TaoWeight`: asking first before any change to stake weighting.
+- Do the bench commit-reveal flags for SN 8, 19 and 27 match live state on finney? (carried from Phase 2)
+- Storage key format `NetUidStorageIndex` on newer runtimes (carried from Phase 2).
+
+**Next best step:** Web Worker engine (the sweep reprices 11 times per drag on 256 UIDs), then the spring price gauge (kit interaction 2), then accuracy work on SN 8.
+
+---
+
 ## Phase 2: server-side finney reader behind the adapter seam
 
 **Goal:** `ADAPTER_MODE=real` makes `getAdapter().readLive(netuid)` read `SubtensorModule` storage from finney on the server, exposed at `GET /api/subnets/[netuid]/live`. The workbench asks that route first, falls back to the browser read, then to the cached or bundled snapshot, and says in words which one it shows.

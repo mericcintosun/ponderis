@@ -8,7 +8,8 @@
     "start": "next start",
     "seed": "tsx scripts/seed.ts",
     "test": "vitest run",
-    "proof": "tsx scripts/proof.ts"
+    "proof": "tsx scripts/proof.ts",
+    "demo:reset": "tsx scripts/demo-reset.ts"
   },
   "dependencies": {
     "@polkadot/api": "^16.0.1",
