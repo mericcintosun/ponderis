@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { LeafRule } from "@/components/leaf-rule";
 import { SceneSlot } from "@/components/scene-slot";
 import { SubnetDeck } from "@/components/subnet-deck";
@@ -68,9 +69,12 @@ export default async function Overview() {
           </Link>
         </div>
         {recent.length === 0 ? (
-          <Card className="p-6 text-sm text-muted-foreground">
-            No runs yet. Open a subnet, price a collusion and share it to start the log.
-          </Card>
+          <EmptyState
+            title="No runs yet"
+            body="Open a subnet, price a collusion and share it to start the log."
+            href="/subnets"
+            cta="Open the subnet list"
+          />
         ) : null}
         <div className="grid gap-4 md:grid-cols-3">
           {recent.map(({ run: r, summary: s }) => {

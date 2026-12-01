@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -37,6 +38,12 @@ export function SubnetTable({ rows }: { rows: SubnetRow[] }) {
     );
   }, [rows, query, filter]);
 
+  // A search that is a plain netuid ("64" or "sn 64") becomes the empty state's live-read CTA.
+  const typedRaw = query.trim().toLowerCase().replace(/^sn\s*/, "");
+  const typedNum = /^\d+$/.test(typedRaw) ? Number(typedRaw) : NaN;
+  const typedNetuid =
+    Number.isInteger(typedNum) && typedNum > 0 && typedNum < 4096 && !rows.some((r) => r.netuid === typedNum) ? typedNum : null;
+
   const jumpTo = Number(jump);
   const jumpValid = Number.isInteger(jumpTo) && jumpTo > 0 && jumpTo < 4096;
 
@@ -66,9 +73,25 @@ export function SubnetTable({ rows }: { rows: SubnetRow[] }) {
       </div>
 
       {visible.length === 0 ? (
-        <Card className="p-6 text-sm text-muted-foreground">
-          Nothing on the bench matches. Clear the search, or read any subnet straight from finney below.
-        </Card>
+        typedNetuid !== null ? (
+          <EmptyState
+            title={`SN ${typedNetuid} is not on the bench`}
+            body="Nothing on the bench matches. Every bench subnet is a bundled sample; any netuid can be read straight from finney."
+            href={`/subnets/${typedNetuid}?live=1`}
+            cta={`Read SN ${typedNetuid} from finney`}
+          />
+        ) : (
+          <EmptyState
+            title="Nothing on the bench matches"
+            body="Clear the search and the filter, or type a netuid in the field below to read it straight from finney."
+            href="/subnets"
+            cta="Clear the search"
+            onAction={() => {
+              setQuery("");
+              setFilter("all");
+            }}
+          />
+        )
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
